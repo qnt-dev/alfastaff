@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Альфа-Стафф — просмотр карты</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<p><a id="preview" href="map-preview.html">Открыть просмотр всех карт</a></p>
+<script>
+(function () {
+  var target = 'map-preview.html' + location.search + location.hash;
+  document.getElementById('preview').href = target;
+  location.replace(target);
+})();
+</script>
+</html>

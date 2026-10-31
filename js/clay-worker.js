@@ -4,7 +4,7 @@
 var startupError = null;
 try {
   importScripts(
-    new URL('../assets/vendor/three.min.js', self.location.href).href,
+    new URL('../assets/vendor/three.min.js' + self.location.search, self.location.href).href,
     new URL('clay-prepare.js' + self.location.search, self.location.href).href
   );
 } catch (error) { startupError = error; }
@@ -15,7 +15,7 @@ self.onmessage = async function (event) {
     if (startupError) throw startupError;
     prepared = await self.AS.prepareClay(request.data, request.config);
     var transfer = [prepared.ground], buffers = new Set();
-    Object.keys(prepared.buildings).map(function (key) { return prepared.buildings[key]; }).concat(prepared.routes).forEach(function (geometry) {
+    Object.keys(prepared.buildings).map(function (key) { return prepared.buildings[key]; }).forEach(function (geometry) {
       Object.keys(geometry).forEach(function (key) {
         var buffer = geometry[key].buffer;
         if (buffer && !buffers.has(buffer)) { buffers.add(buffer); transfer.push(buffer); }

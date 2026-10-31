@@ -158,18 +158,19 @@
     // график: выбранный человеком, если он есть на объекте, иначе — тот, что на объекте
     var sched = t.scheds.indexOf(I.sched) >= 0 ? I.sched : t.scheds[0], week = WEEK[sched];
     var days = daysOn(worked, sched), perDay = Math.round(I.food * t.foodShare) + t.foodPay, food = perDay * days;
-    var comp = I.shifts >= ROAD_COMP_FROM ? Math.min(ROAD_COMP, I.road) : 0, home = gross - tax - food - I.road + comp;
+    // дорога: туда (road) и обратно (roadBack); компенсация до 10 000 ₽ при вахте от 30 смен — только за дорогу туда
+    var roadAll = I.road + (I.roadBack || 0), comp = I.shifts >= ROAD_COMP_FROM ? Math.min(ROAD_COMP, I.road) : 0, home = gross - tax - food - roadAll + comp;
     // сдельная выше нормы: те же смены по ставке при 150 % выработке (или по верхней цифре вилки из таблицы)
     var hi = null;
     if (p.high) {
       var gH = inN * (p.intern ? p.intern.rate : 0) + regN * p.high.rate, tH = Math.round(gH * TAX);
-      hi = { rate: p.high.rate, label: p.high.label, gross: gH, tax: tH, home: gH - tH - food - I.road + comp };
+      hi = { rate: p.high.rate, label: p.high.label, gross: gH, tax: tH, home: gH - tH - food - roadAll + comp };
     }
     return { o: o, t: t, p: p, rate: r, inN: inN, regN: regN, paid: paid, worked: worked, gross: gross, tax: tax, days: days, perDay: perDay, food: food, comp: comp, home: home, hi: hi, sched: sched, week: week, own: sched !== I.sched };
   }
 
   // пол и возраст не подставляем: пока человек их не указал, показываем все объекты, требования — в карточке объекта
-  var job = { region: '', prof: '', shifts: 30, sched: '6/1', sex: '', age: 0, sort: 'home', view: 'calc', v: '100', auto: true, autoObj: '', road: 0, food: 0, start: addDays(today, 3), pick: '' };
+  var job = { region: '', prof: '', shifts: 30, sched: '6/1', sex: '', age: 0, sort: 'home', view: 'calc', v: '100', auto: true, autoObj: '', road: 0, roadBack: 0, food: 0, start: addDays(today, 3), pick: '' };
   var lastCur = null;
   // Другие представления пользуются тем же подбором, ставками и состоянием.
   // В обратном расчёте проверяем реальные сроки объектов, а не делим цель на среднюю ставку.
@@ -184,7 +185,7 @@
   }
   function modelInput(overrides) {
     var I = Object.assign({}, job, overrides || {});
-    return ['shifts', 'road', 'food', 'age'].every(function (key) {
+    return ['shifts', 'road', 'roadBack', 'food', 'age'].every(function (key) {
       return typeof I[key] === 'number' && isFinite(I[key]) && I[key] >= 0;
     }) && I.shifts > 0 && Math.floor(I.shifts) === I.shifts ? I : null;
   }
@@ -252,7 +253,7 @@
     if (Object.prototype.hasOwnProperty.call(WEEK, patch.sched)) job.sched = patch.sched;
     if (patch.sort === 'home' || patch.sort === 'days' || patch.sort === 'fixed') job.sort = patch.sort;
     if (patch.view === 'calc' || patch.view === 'compare') job.view = patch.view;
-    ['shifts', 'road', 'food', 'age'].forEach(function (key) {
+    ['shifts', 'road', 'roadBack', 'food', 'age'].forEach(function (key) {
       if (!Object.prototype.hasOwnProperty.call(patch, key)) return;
       var n = Number(patch[key]);
       if (isFinite(n)) job[key] = Math.max(key === 'shifts' ? 1 : 0, Math.round(n));
@@ -360,7 +361,7 @@
   var employer = {
     prof: employerRoles.indexOf('Комплектовщик') >= 0 ? 'Комплектовщик' : employerRoles[0] || '',
     region: employerRegions.indexOf('Москва и МО') >= 0 ? 'Москва и МО' : employerRegions[0],
-    posts: 20, daily: 1, opdays: 7, sched: '2/2', stay: false, reservePct: 8
+    posts: 20, hire: 'alfa', stay: false, reservePct: 8   // hire — кто оформляет: alfa — Альфа-Стафф, client — заказчик (дешевле)
   };
   var employerListeners = [];
   function employerState() { return Object.assign({}, employer); }
@@ -376,16 +377,13 @@
     var next = employerState();
     if (employerRoles.indexOf(patch.prof) >= 0) next.prof = patch.prof;
     if (employerRegions.indexOf(patch.region) >= 0) next.region = patch.region;
-    var schedule = patch.sched === 'Вахта 7/0' ? '7/0' : patch.sched;
-    if (typeof schedule === 'string' && Object.prototype.hasOwnProperty.call(WEEK, schedule)) next.sched = schedule;
+    if (patch.hire === 'alfa' || patch.hire === 'client') next.hire = patch.hire;
     if (typeof patch.stay === 'boolean') next.stay = patch.stay;
-    ['posts', 'daily', 'opdays', 'reservePct'].forEach(function (key) {
+    ['posts', 'reservePct'].forEach(function (key) {
       if (!Object.prototype.hasOwnProperty.call(patch, key)) return;
       var value = employerInteger(patch[key]);
       if (value === null) return;
       if (key === 'posts' && value >= 1 && value <= 200 ||
-          key === 'daily' && (value === 1 || value === 2) ||
-          key === 'opdays' && value >= 5 && value <= 7 ||
           key === 'reservePct' && value >= 0 && value <= 30) next[key] = value;
     });
     var changed = Object.keys(next).some(function (key) { return next[key] !== employer[key]; });
@@ -396,15 +394,9 @@
     return employerState();
   }
   function employerQuote() {
-    var state = employerState(), weeklyPosts = state.posts * state.daily * state.opdays;
-    // A fixed 2/2 cycle intersects half the object's open days over 28 days.
-    // Other schedules cannot supply shifts on days when the object is closed.
-    var weeklyCapacity = state.sched === '2/2' ? state.opdays / 2 : Math.min(state.opdays, WEEK[state.sched]);
-    // First round required people up, then round the explicitly chosen reserve up.
-    var base = Math.max(state.posts * state.daily, Math.ceil(weeklyPosts / weeklyCapacity));
-    var reserve = Math.ceil(base * state.reservePct / 100);
-    return { state: state, weeklyPosts: weeklyPosts, weeklyCapacity: weeklyCapacity,
-      base: base, reserve: reserve, total: base + reserve, reservePct: state.reservePct };
+    // вахтовики работают каждый день своей вахты: команда — люди на каждой смене плюс резерв на замены (вверх)
+    var state = employerState(), base = state.posts, reserve = Math.ceil(base * state.reservePct / 100);
+    return { state: state, base: base, reserve: reserve, total: base + reserve, reservePct: state.reservePct };
   }
   function employerSubscribe(listener) {
     if (typeof listener !== 'function') return function () {};
@@ -425,8 +417,8 @@
     var message = $('textarea[name="message"]', form);
     if (message) {
       var line = 'Из калькулятора персонала: ' + state.prof + ', ' + state.region + '; ' + state.posts +
-        ' чел. на смене, смен в сутки: ' + state.daily + ', рабочих дней в неделю: ' + state.opdays +
-        ', график сотрудника ' + state.sched + '; основная команда ' + quote.base + ' чел. + резерв ' +
+        ' чел. на смене; оформление ' + (state.hire === 'client' ? 'через заказчика' : 'через Альфа-Стафф') +
+        '; команда ' + quote.base + ' чел. + резерв ' +
         quote.reserve + ' чел. (' + state.reservePct + ' %) = ' + quote.total + ' чел. всего; проживание ' +
         (state.stay ? 'нужно' : 'не нужно') + '.';
       var own = message.value.split('\n').filter(function (text) { return !/^\s*Из калькулятора персонала:/.test(text); }).join('\n').trim();

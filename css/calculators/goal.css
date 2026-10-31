@@ -153,8 +153,37 @@
 #alfa-goal .ag-duration-extension{min-height:2.8em;margin:3px 0 0;font-size:11px;line-height:1.4;font-weight:500}
 #alfa-goal .ag-duration-track button[aria-pressed="true"]{background:transparent;color:#fff;box-shadow:none}
 #alfa-goal .ag-duration-track button[aria-pressed="true"]::after{display:none}
-#alfa-goal .ag-duration-selected{position:absolute;left:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:7px;background:#fff;color:var(--ag-coral);font-size:14px;font-weight:700;line-height:1;transform:translateY(-50%);pointer-events:none}
+#alfa-goal .ag-duration-selected{position:absolute;left:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:7px;background:#fff;color:var(--ag-coral);font-size:14px;font-weight:700;line-height:1;transform:translateY(-50%)}
 #alfa-goal .ag-duration-selected::after{content:"";position:absolute;left:100%;top:50%;transform:translateY(-50%);border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:6px solid #fff}
 #alfa-goal .ag-duration-track button:focus-visible .ag-duration-anchor-label{opacity:1!important}
-#alfa-goal .ag-duration-track:has(button:focus-visible) .ag-duration-selected{visibility:hidden}
+#alfa-goal .ag-duration-track:has([data-shifts]:focus-visible) .ag-duration-selected{visibility:hidden}
 @container calc-card (min-width:631px){#alfa-goal .ag-duration-content{padding-top:10px}}
+
+/* ---------- замечания 28.10 ---------- */
+/* Шаг в 1 смену: над и под плашкой — небольшие заполненные белые треугольники.
+   Видимый зазор 3 px сохраняется при наведении. На краю диапазона лишняя стрелка скрыта. */
+#alfa-goal .ag-duration-selected{cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;outline:0;transition:box-shadow .2s}
+#alfa-goal .ag-duration-selected output{display:block;pointer-events:none}
+#alfa-goal .ag-duration-selected:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.45)}
+#alfa-goal .ag-duration-selected.is-drag{box-shadow:0 6px 16px rgba(60,0,0,.28)}
+/* .ag-duration-track .ag-arr — сильнее общего правила кнопок линейки (высота 44 px и сдвиг на половину вверх) */
+#alfa-goal .ag-duration-track .ag-arr{position:absolute;left:0;width:44px;height:14px;min-height:0;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:none;
+  color:#fff;cursor:pointer;opacity:.92;transform:none;transition:opacity .2s}
+#alfa-goal .ag-duration-track .ag-arr--up{bottom:100%}
+#alfa-goal .ag-duration-track .ag-arr--down{top:100%}
+#alfa-goal .ag-duration-track .ag-arr svg{width:12px;height:8px;overflow:visible;fill:currentColor;stroke:none}
+#alfa-goal .ag-duration-selected:hover .ag-arr,#alfa-goal .ag-duration-selected:focus-visible .ag-arr{opacity:1}
+#alfa-goal .ag-duration-track .ag-arr:hover{opacity:1}
+#alfa-goal .ag-duration-track .ag-arr:disabled{visibility:hidden}
+#alfa-goal .ag-duration-track{cursor:pointer}
+/* звёздочка у «Доступных сроков» и сноска под условиями */
+:is(#alfa-goal,#alfa-employer) .ag-star{margin-left:2px;color:var(--ag-coral);font-weight:700;font-size:.85em;line-height:0}
+#alfa-goal .ag-star-note{display:flex;gap:4px;margin-top:8px}
+#alfa-goal .ag-star-note .ag-star{margin:0;line-height:1.5}
+/* дорога: компенсация — под «Дорога туда», с отступом и стрелкой; обратный билет — за свой счёт */
+:is(#alfa-goal,#alfa-employer) .ag-breakdown .ag-sub dt{padding-left:16px;position:relative}
+:is(#alfa-goal,#alfa-employer) .ag-breakdown .ag-sub dt::before{content:"↳";position:absolute;left:1px;color:var(--ag-coral)}
+:is(#alfa-goal,#alfa-employer) .ag-breakdown .ag-sub dd{color:var(--ag-coral);font-weight:600}
+#alfa-goal .ag-expense-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}
+#alfa-goal .ag-road-note{margin:-2px 0 10px}
+@container calc-card (max-width:630px){#alfa-goal .ag-expense-inputs{grid-template-columns:1fr 1fr}#alfa-goal .ag-expense-inputs label:first-child{grid-column:1/-1}}

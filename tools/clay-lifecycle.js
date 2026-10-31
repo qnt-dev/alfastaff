@@ -30,7 +30,8 @@
       assert(jobs.length === count, 'Repeat load rebuilt the same resources');
       checks.push('warm resource reuse');
       for (var id of ['ym-tarny', 'wurth', 'major']) assert(await map.load(id), 'Cache fill failed: ' + id);
-      assert(maxAlive <= 3, 'Prepared image cache grew without bound: ' + maxAlive);
+      // A reply arrives before its await continuation evicts the oldest cache entry.
+      assert(alive.size <= 3 && maxAlive <= 4, 'Prepared image cache grew without bound: ' + alive.size + ' retained / ' + maxAlive + ' transient');
       count = jobs.length;
       assert(await map.load('fm-chekhov'), 'Evicted district did not reload');
       assert(jobs.length === count + 1, 'Oldest inactive resources were not evicted');
@@ -59,17 +60,17 @@
       checks.push('in-flight worker cancellation');
 
       started = new Promise(function (resolve) { posted = resolve; });
-      var resized = map.load('lemana-kinel');
+      var resized = map.load('fm-elektrougli');
       await started;
       map.resize(300, 390);
       assert(await resized, 'Resize during preparation failed');
       var last = jobs[jobs.length - 1];
       assert(last.frame[0] === 300 && last.frame[1] === 390, 'Old frame committed after resize');
       checks.push('resize during preparation');
-      assert(await map.setTheme('light'), 'Light theme preparation failed');
-      assert(jobs[jobs.length - 1].theme.ground === '#e8e2d7', 'Wrong theme prepared');
-      assert(await map.setTheme('dark'), 'Dark theme restoration failed');
-      checks.push('theme cache separation');
+      assert(map.isReady(), 'Current city scene is not ready');
+      assert(last.camera.tilt === 51 && last.camera.yaw === -0.18, 'Wrong city camera prepared');
+      assert(!last.theme && !last.frameHex, 'Obsolete theme configuration reached the worker');
+      checks.push('single city renderer and matching worker camera');
 
       window.fetch = function (url) {
         if (String(url).includes('/splat.json')) return Promise.resolve(new Response('', { status: 503 }));

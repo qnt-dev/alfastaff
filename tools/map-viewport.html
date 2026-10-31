@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка размеров карты</title>
+<style>
+body{margin:0;background:#121212;color:white;font:14px Arial}nav{padding:10px;display:flex;gap:12px;align-items:center}select{font:inherit}#stage{margin:0 10px;overflow:hidden}iframe{display:block;border:0;transform-origin:0 0}
+</style>
+<nav><label for="view">Размер</label><select id="view"><option value="desktop">Сайт · 1920 × 1080</option><option value="mobile">Карта · 375 × 740</option></select><span id="status" role="status">Загрузка…</span></nav>
+<div id="stage"><iframe title="Проверяемая страница"></iframe></div>
+<script>
+(function(){
+  var frame=document.querySelector('iframe'),stage=document.getElementById('stage'),choice=document.getElementById('view'),status=document.getElementById('status');
+  function size(){var desktop=choice.value==='desktop',width=desktop?1920:375,height=desktop?1080:740,scale=Math.min(1,(document.documentElement.clientWidth-20)/width);frame.style.width=width+'px';frame.style.height=height+'px';frame.style.transform='scale('+scale+')';stage.style.height=(height*scale)+'px';}
+  function show(){status.textContent='Загрузка…';size();frame.src=choice.value==='desktop'?'../?clayid=ym-sofyino':'map-preview.html?clayid=major';}
+  choice.addEventListener('change',show);window.addEventListener('resize',size);frame.addEventListener('load',function(){status.textContent='Готово';});show();
+})();
+</script>
+</html>

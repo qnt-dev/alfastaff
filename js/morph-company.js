@@ -577,8 +577,9 @@
 
   /* ---------- карта ---------- */
   function GeoMap(canvas, opts) {
-    // Карта «География»: европейская Россия — регионы с объектами, офисы и пункт отправки (Уфа).
-    // Из регионов к объектам стекаются частицы — люди едут к нам со всей страны; из Уфы — настоящие маршруты отправки.
+    // Карта «География»: европейская Россия — регионы с объектами и офисы (головной — Москва).
+    // Из регионов к объектам стекаются частицы — люди едут к нам со всей страны. Если в AS.OFFICES есть пункт
+    // отправки (kind dispatch), от него к регионам идут маршруты; сейчас такого пункта нет.
     // Нажатие на регион (или кнопку над картой) приближает его: видны объекты, у Москвы — кольца 50/100/150 км.
     // Данные — AS.OBJECTS (geo, region), AS.OFFICES (geo, kind), AS.REGIONS (hub, label).
     opts = opts || {};
@@ -589,7 +590,7 @@
       var objs = OBJ.filter(function (o) { return o.region === r.key; });
       return { key: r.key, label: r.label, hub: r.hub, n: objs.length, objs: objs };
     }).filter(function (r) { return r.n; });
-    var MSK = [55.756, 37.617], UFA = OFF.filter(function (o) { return o.kind === 'dispatch'; })[0];
+    var MSK = [55.756, 37.617], UFA = OFF.filter(function (o) { return o.kind === 'dispatch'; })[0];   // пункт отправки, если есть
     var view = { lat: 55, lon: 45, ls: 0 }, target = { lat: 55, lon: 45, sc: 1 }, overSc = 1, region = '';
     var hover = null, mouse = null, tourI = 0, tourT = 0, placed = [];
 
@@ -728,17 +729,17 @@
         }
       });
       ctx.globalAlpha = 1;
-      // Уфа — пункт отправки: маршруты в регионы
+      // пункт отправки (если есть): маршруты в регионы
       if (UFA && !region) {
         var uq = proj(UFA.geo[0], UFA.geo[1]);
-        ['Татарстан', 'Самарская обл.', 'Москва и МО'].forEach(function (key, n) {
+        REG.map(function (r) { return r.key; }).forEach(function (key, n) {
           var r = REG.filter(function (x) { return x.key === key; })[0]; if (!r) return;
           var b = proj(r.hub[0], r.hub[1]);
           ctx.strokeStyle = 'rgba(196,23,24,.32)'; ctx.lineWidth = 1; ctx.setLineDash([3 * KS, 4 * KS]);
           ctx.beginPath();
           for (var u = 0; u <= 1.001; u += 0.025) { var c = arc(uq, b, u); if (u === 0) ctx.moveTo(c[0], c[1]); else ctx.lineTo(c[0], c[1]); }
           ctx.stroke(); ctx.setLineDash([]);
-          var uu = (t * 0.12 + n / 3) % 1;
+          var uu = (t * 0.12 + n / REG.length) % 1;
           for (var k = 0; k < 5; k++) { var u3 = uu - k * 0.015; if (u3 < 0) break; var c3 = arc(uq, b, u3); ctx.globalAlpha = 1 - k / 5; ctx.drawImage(SPR_A, c3[0] - 6 * KS, c3[1] - 6 * KS, 12 * KS, 12 * KS); }
           ctx.globalAlpha = 1;
         });
@@ -756,22 +757,24 @@
       if (!reduce && now - tourT > 2600) { tourT = now; tourI = (tourI + 1) % Math.max(1, list.length); }
       var focusObj = hover && hover.type === 'obj' ? hover.i : region ? list[tourI] : -1;
       var focusHub = hover && hover.type === 'hub' ? hover.key : !region ? (REG[list[tourI]] || {}).key : '';
-      // объекты (в регионе — крупно, на общей карте — мелкими точками)
+      // объекты: в регионе — крупные точки с каймой, на общей карте — поменьше; в фокусе — белая
       var labelObj = null;
       OBJ.forEach(function (o, i) {
         var q = proj(o.geo[0], o.geo[1]), on = i === focusObj, inR = !region || o.region === region;
         var tw = 0.75 + 0.25 * Math.sin(t * 2 + i * 1.7), big = zin * (inR ? 1 : 0.3);
-        ctx.globalAlpha = (on ? 1 : 0.5) * tw * (0.35 + big * 0.65);
-        var g = (on ? 30 : 10 + 8 * big) * KS;
+        ctx.globalAlpha = (on ? 1 : 0.6) * tw * (0.4 + big * 0.6);
+        var g = (on ? 38 : 16 + 14 * big) * KS, rad = (on ? 5.2 : 3 + 1.6 * big) * KS;
         ctx.drawImage(SPR_A, q[0] - g / 2, q[1] - g / 2, g, g);
-        ctx.globalAlpha = 0.5 + 0.5 * big;
+        ctx.globalAlpha = 0.6 + 0.4 * big;
         ctx.fillStyle = on ? '#fff' : '#C41718';
-        ctx.beginPath(); ctx.arc(q[0], q[1], (on ? 3.6 : 1.6 + big) * KS, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, TAU); ctx.fill();
+        ctx.strokeStyle = on ? 'rgba(196,23,24,.9)' : 'rgba(196,23,24,.5)'; ctx.lineWidth = 1.2 * KS;   // кайма красная: белые кольца — у офисов
+        ctx.beginPath(); ctx.arc(q[0], q[1], rad + 2 * KS, 0, TAU); ctx.stroke();
         ctx.globalAlpha = 1;
         if (on && zin > 0.5) labelObj = [o, q];
       });
       var regObjs = region ? OBJ.filter(function (o) { return o.region === region; }) : [];
-      // офисы: головной — оранжевый с пульсом, остальные — кольца; пункт отправки — пунктирное кольцо
+      // офисы: головной — красный с пульсом, остальные — кольца; пункт отправки (если есть) — пунктирное кольцо
       OFF.forEach(function (o) {
         var q = proj(o.geo[0], o.geo[1]);
         if (o.kind === 'hq') {

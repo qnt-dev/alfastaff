@@ -1,8 +1,9 @@
-"""3D-кварталы объектов для панели «География объектов» (js/clay-map.js) из OpenStreetMap.
+"""Canonical red 3D object maps for the catalog (js/clay-map.js), from retained sources.
 
 Запуск:  python tools/build_clay.py            — все объекты из CFG
          python tools/build_clay.py major art-pak — только эти
-Результат: data/clay/<id>.json; список id — вывести в AS.CLAY_IDS (js/clay-map.js).
+Результат: data/clay/<id>.json; каждый объект имеет selectedWarehouse и warehouses.
+Софьино использует общий широкий кадр с двумя раздельными исходными контурами.
 Кэш скачанного (OSM, маршруты) — tools/.clay-cache/ (не в git): удалите файл, чтобы скачать заново.
 
 Режимы (mode):
@@ -10,6 +11,7 @@
   drive  — жильё далеко: квартал вокруг склада, хвост автомобильного маршрута от жилья входит в квартал с края;
   onsite — жильё на территории объекта: только квартал объекта;
   solo   — жильё не найдено на карте: только квартал объекта.
+Кадр: size — полсторона кадра в метрах, если нужен шире расчётного (иначе — по размеру склада).
 Склад: wh — id зданий OSM (метка — над самым большим), wh_area — id участка OSM, все здания на котором — объект,
   или wh_own — наш собственный контур корпуса [(широта, долгота), …] с высотой wh_h (м), если корпуса нет в открытых данных;
   wh_h у wh — своя высота корпуса, если в OSM она занижена (одноэтажный склад «1 этаж» = 3 м).
@@ -17,6 +19,7 @@
 Данные: OSM API 0.6 (map.json, way/full.json), маршруты — OSRM routing.openstreetmap.de. © участники OpenStreetMap, ODbL.
 """
 import json, io, os, sys, math, re, time, urllib.request
+from copy import deepcopy
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 CACHE = os.path.join(HERE, '.clay-cache'); OUT = os.path.join(ROOT, 'data', 'clay')
@@ -59,6 +62,104 @@ CFG = {
                            host=(55.79748, 38.43752), place='Электросталь'),                                     # «Промплощадка № 2, 1», Богородский г.о.
  'wurth':             dict(mode='solo',  wh=[370684131, 334640940]),                                             # Адмирала Корнилова, вл3 с1 (2ГИС); жильё «Калужское ш., 1-й км, 8В» не найдено
 }
+
+# Labels identify the existing catalog company and location. A name rendered in
+# outlined type is explicitly distinguished from a reproduced published logo.
+ROOF_LABELS = {
+ 'ym-sofyino': ('Яндекс Маркет', 'Софьино'),
+ 'ym-tarny': ('Яндекс Маркет', 'Тарный'),
+ 'ym-kuvekino': ('Яндекс Маркет', 'Кувекино'),
+ 'returns-domodedovo': ('Яндекс Маркет', 'Домодедово'),
+ 'ym-kazan': ('Яндекс Маркет', 'Казань'),
+ 'ozon-sofyino': ('Ozon', 'Софьино'),
+ 'fm-chekhov': ('FM Logistic', 'Чехов'),
+ 'fm-tolbino': ('FM Logistic', 'Толбино'),
+ 'fm-stupino': ('FM Logistic', 'Ступино'),
+ 'fm-elektrougli': ('FM Logistic', 'Электроугли'),
+ 'fm-kazan': ('FM Logistic', 'Казань'),
+ 'wurth': ('ВЮРТ', 'Коммунарка'),
+ 'major': ('Major', 'Павловская Слобода'),
+ 'lemana-south': ('Лемана Про', 'Юг'),
+ 'lemana-north': ('Лемана Про', 'Север'),
+ 'lemana-zelenograd': ('Лемана Про', 'Зеленоград'),
+ 'lemana-nn': ('Лемана Про', 'Нижний Новгород'),
+ 'lemana-kinel': ('Лемана Про', 'Кинель'),
+ 'forum-auto': ('Форум-Авто', 'Минзаг'),
+ 'splat': ('СПЛАТ', 'Дзержинск'),
+ 'art-pak': ('Арт-Пак', 'Дзержинск'),
+ 'starodvorskie': ('Стародворские колбасы', 'Владимир'),
+ 'sviyazhsk': ('Свияжск-Зернопродукт', 'Свияжск'),
+}
+SELECTION_SCOPE = ('Mapped building footprint selection retained from the existing project source configuration; '
+                   'this does not establish tenant ownership of an entire site or adjoining footprint.')
+SOURCE_NOTES = {
+ 'starodvorskie': 'Existing configuration is uncertain: factory complex behind the entrance at Poliny Osipenko 41; retained without new tenant verification.',
+ 'lemana-kinel': 'Inactive catalog object. Existing configuration is uncertain: SLK complex; warehouse 4 is not identified in OSM.',
+ 'lemana-zelenograd': 'Existing configuration is uncertain: Lemana Pro beside Leningradskoye highway; retained without new tenant verification.',
+ 'splat': 'Existing configuration is uncertain: Kapella production site; retained without new tenant verification.',
+ 'fm-tolbino': 'Existing project manual roof rectangle from satellite imagery, 2026-10-14; retained without a new geographic survey.',
+ 'fm-elektrougli': 'Existing project manual roof rectangle from satellite imagery, 2026-10-14; retained without a new geographic survey.',
+}
+SOFYINO_YM, SOFYINO_OZON = 1038876315, 1376993826
+SOFYINO_GEO = {'ym-sofyino': [55.49682088167529, 38.16341481834217], 'ozon-sofyino': [55.495859, 38.164505]}
+SOFYINO_RECORDS = {
+ 'ym-sofyino': {
+   'id': 'ym-sofyino', 'name': 'Яндекс Маркет Софьино-2',
+   'address': 'Московская обл., Раменский муниципальный округ, квартал 4/218, стр. 2/1',
+   'buildingLabel': 'корпус 2.1', 'osmAddress': 'квартал 4/218, дом 2/1',
+   'osmIds': [SOFYINO_YM], 'geo': SOFYINO_GEO['ym-sofyino'],
+   'sources': ['https://yandex.ru/maps/-/CCUHN-dQ0D', 'https://www.yandex.ru/support/marketplace/ru/storage/storages', 'https://career-pro.yandex.ru/ramenskoe/vacancy/131448067'],
+   'selectionScope': 'Mapped building footprint only; this does not establish ownership of the entire connected roof or adjoining footprint.',
+ },
+ 'ozon-sofyino': {
+   'id': 'ozon-sofyino', 'name': 'ОЗОН Софьино',
+   'address': 'квартал 4/218, корпус 2/1', 'osmAddress': 'квартал 4/218, дом 2',
+   'osmIds': [SOFYINO_OZON], 'geo': SOFYINO_GEO['ozon-sofyino'],
+   'sources': [
+     'https://cdn1.ozonusercontent.com/s3/kms-files-prod/seller-edu/image-743200a37f6d9e48169069b32f9a187f6fd536899fc9e5563e4e9de89e45106b',
+     'https://cdn1.ozonusercontent.com/s3/kms-files-prod/seller-edu/image-75774c955b2c0ff4218c62b642ef3899470fe1933c3e32985da138246aa17c21',
+     'https://career.ozon.ru/vacancy/nachalnik-uchastka-sts-138778027?__rr=1',
+     'https://www.openstreetmap.org/way/1376993826', 'https://www.openstreetmap.org/node/11173411085'],
+   'selectionScope': 'Mapped building footprint only; this does not establish ownership of the entire connected roof or adjoining footprint.',
+ },
+}
+
+
+def roof_metadata(key):
+    brand, location = ROOF_LABELS[key]
+    source = 'market-logo.svg' if key.startswith('ym-') or key == 'returns-domodedovo' else ('ozon-logo.svg' if key == 'ozon-sofyino' else None)
+    result = {'roofAsset': key + '.svg', 'roofAssetCompact': key + '-compact.svg',
+              'roofAspect': 1024 / 326, 'roofCompactAspect': 1024 / 768,
+              'roofBrand': brand, 'roofLocation': location,
+              'roofIdentityKind': 'published-logo' if source else 'typographic-identity'}
+    if source:
+        result['roofLogoSource'] = 'assets/img/warehouse-roof/sources/' + source
+        result['roofIdentityNote'] = 'Published vector logo with outlined location. Provenance is retained in sources/provenance.txt.'
+    else:
+        result['roofIdentityNote'] = 'Outlined company name and location; this is typography, not a reproduced company logo.'
+    return result
+
+
+def warehouse_record(key, obj, config, source_ids):
+    """Describe the retained selection without promoting it to a tenant ownership claim."""
+    result = {'id': key, 'name': obj['short'], 'address': obj.get('address') or obj.get('location', ''),
+              'osmIds': sorted(wid for wid in source_ids if wid > 0),
+              'selectionScope': SELECTION_SCOPE,
+              'selectionEvidence': 'Existing tools/build_clay.py CFG selection; catalog labels are retained from js/objects.js.',
+              'sources': [f'https://www.openstreetmap.org/way/{wid}' for wid in sorted(source_ids) if wid > 0],
+              **roof_metadata(key)}
+    if 'wh_area' in config:
+        result['sourceAreaId'] = config['wh_area']
+        result['sources'].insert(0, f'https://www.openstreetmap.org/way/{config["wh_area"]}')
+    if 'wh_own' in config:
+        result['manualFootprintIds'] = [f'{key}:manual-{abs(wid)}' for wid in sorted(source_ids)]
+        result['sources'] = ['tools/build_clay.py#CFG.' + key]
+        result['geometrySource'] = 'existing-project-manual-footprint'
+    else:
+        result['geometrySource'] = 'OpenStreetMap'
+    if key in SOURCE_NOTES:
+        result['sourceNote'] = SOURCE_NOTES[key]
+    return result
 
 def get(u, timeout=180):
     for i in range(4):
@@ -115,8 +216,9 @@ def route(kind, a, b, key):
     return r['geometry']['coordinates'], r['distance']
 def fmt_dist(m): return f'{int(round(m / 50.0) * 50)} м' if m < 1000 else f'{m / 1000:.1f} км'.replace('.', ',')
 
-def build(key, OBJ):
-    c = CFG[key]; o = OBJ[key]; mode = c['mode']; hll = c.get('host')
+def build(key, OBJ, options=None):
+    options = options or {}
+    c = options.get('config', CFG[key]); o = OBJ[key]; mode = c['mode']; hll = c.get('host')
     if 'wh' in c or 'wh_own' in c:
         rings = {w: way_ring(w) for w in c['wh']} if 'wh' in c else {-1 - i: list(r) for i, r in enumerate(c['wh_own'])}
         main = max(rings, key=lambda w: area(rings[w]))
@@ -133,7 +235,8 @@ def build(key, OBJ):
             return round(max(300, span * 0.7 + 140, whA / 0.6, max(abs(h[0]), abs(h[1])) / 0.7))
         # склад — около трети кадра: вокруг целиком помещаются соседние корпуса и дороги (выбор 14.10: «кадр шире»)
         return round(max(380, whA / (0.6 if mode == 'onsite' else 0.38)))
-    S = half(max(max(abs(xy(*p)[0]), abs(xy(*p)[1])) for p in wpts)); F = S * 2   # F — что попадает в данные: при наклоне камера видит дальше кадра
+    # size — свой размер кадра (полсторона, м) вместо расчётного: шире, чтобы в кадр вошли соседние объекты
+    S = c.get('size') or half(max(max(abs(xy(*p)[0]), abs(xy(*p)[1])) for p in wpts)); F = S * 2   # F — что попадает в данные: при наклоне камера видит дальше кадра
     dlat = F * 1.05 / ky; dlon = F * 1.05 / kx
     E = cached(f'map_{key}_{S}.json', 'https://api.openstreetmap.org/api/0.6/map.json?bbox=%.6f,%.6f,%.6f,%.6f' % (lon0 - dlon, lat0 - dlat, lon0 + dlon, lat0 + dlat))['elements']
     N = {e['id']: e for e in E if e['type'] == 'node'}
@@ -211,9 +314,12 @@ def build(key, OBJ):
         if S2 < S: S, F = S2, S2 * 2; blds, out = parse(F)
         mb = max((b for b in blds if b[0] in whs), key=lambda b: area(b[2])); mainp = mb[2]
         wll = centroid(mb[3])
+    warehouse_by_osm = options.get('warehouse_by_osm') or {wid: key for wid in whs}
+    warehouses = options.get('warehouses') or {key: warehouse_record(key, o, c, whs)}
     for wid, t, sp, _ in blds:
         if wid in whs and 'wh' in c and 'wh_h' in c: t = dict(t, height=str(c['wh_h']))
-        out['b'].append({'p': sp, 'h': round(min(height(t), 42) * 0.9, 1), **({'wh': 1} if wid in whs else {}), **({'host': 1} if wid == c.get('host_way') else {})})
+        source = ({'osmId': wid} if wid > 0 else {'sourceFootprintId': f'{key}:manual-{abs(wid)}'}) if wid in whs else {}
+        out['b'].append({'p': sp, 'h': round(min(height(t), 42) * 0.9, 1), **({'wh': 1, 'warehouseId': warehouse_by_osm[wid]} if wid in whs else {}), **({'host': 1} if wid == c.get('host_way') else {}), **source})
     miss = whs - {b[0] for b in blds}
     wx = xy(*wll)
     def edge_pt(q):   # ближайшая к q точка на стене главного корпуса
@@ -224,7 +330,12 @@ def build(key, OBJ):
             d = (z[0] - q[0]) ** 2 + (z[1] - q[1]) ** 2
             if d < bd: bd, best = d, (round(z[0], 1), round(z[1], 1))
         return best
-    res = {'mode': mode, 'size': S, 'far': F, 'cx': 0, 'cy': 0, 'fit': round(S * 0.92), 'pin': list(wx), 'from': o['hostel'], 'to': o['short']}
+    res = {'mode': mode, 'size': S, 'far': F, 'cx': 0, 'cy': 0, 'fit': round(S * 0.92), 'pin': list(wx), 'from': o['hostel'], 'to': o['short'],
+           'selectedWarehouse': key, 'warehouses': warehouses, 'origin': [lat0, lon0]}
+    if options:
+        res.update({k: options[k] for k in ('selectedWarehouse', 'warehouses', 'origin') if k in options})
+        if 'pin_geo' in options: res['pin'] = list(xy(*options['pin_geo']))
+        if 'to' in options: res['to'] = options['to']
     tr = o.get('transport') or ''; mt = re.search(r'(\d+)\s*мин', tr)
     if mode == 'walk':
         # пешком — к стене склада, ближайшей к жилью (а не к центру корпуса: маршрут не обходит здание кругом)
@@ -264,8 +375,37 @@ def build(key, OBJ):
     io.open(fn, 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
     print(f"{key:18s} {mode:6s} S={S:4d} зданий={len(out['b']):4d} склад={len(whs)}{' НЕТ В ДАННЫХ ' + str(sorted(miss)) if miss else ''}"
           f"  {os.path.getsize(fn) // 1024} КБ  «{res['line']}»", flush=True)
+    return out
+
+
+def build_sofyino(OBJ, selected):
+    """Keep the accepted shared wide frame and each separately verified sector."""
+    warehouses = deepcopy(SOFYINO_RECORDS)
+    for key, record in warehouses.items():
+        record.update(roof_metadata(key))
+    origin = centroid(way_ring(SOFYINO_OZON))
+    options = {
+        'config': dict(CFG['ozon-sofyino'], wh=[SOFYINO_OZON, SOFYINO_YM], size=684),
+        'warehouse_by_osm': {SOFYINO_YM: 'ym-sofyino', SOFYINO_OZON: 'ozon-sofyino'},
+        'warehouses': warehouses, 'origin': list(origin),
+        'selectedWarehouse': 'ozon-sofyino', 'pin_geo': SOFYINO_GEO['ozon-sofyino'],
+        'to': warehouses['ozon-sofyino']['name'],
+    }
+    data = build('ozon-sofyino', OBJ, options)
+    lat0, lon0 = origin
+    for key in selected:
+        selected_data = deepcopy(data)
+        geo = SOFYINO_GEO[key]
+        selected_data.update(selectedWarehouse=key, to=warehouses[key]['name'], pin=[
+            round((geo[1] - lon0) * math.cos(math.radians(lat0)) * 111320, 1),
+            round((geo[0] - lat0) * 110540, 1)])
+        io.open(os.path.join(OUT, key + '.json'), 'w', encoding='utf-8').write(json.dumps(selected_data, ensure_ascii=False, separators=(',', ':')))
 
 if __name__ == '__main__':
     OBJ = objects()
-    for k in (sys.argv[1:] or CFG): build(k, OBJ)
-    print('AS.CLAY_IDS =', json.dumps(list(CFG)))
+    keys = sys.argv[1:] or list(OBJ)
+    sofyino = [key for key in keys if key in SOFYINO_RECORDS]
+    for k in keys:
+        if k not in SOFYINO_RECORDS: build(k, OBJ)
+    if sofyino: build_sofyino(OBJ, sofyino)
+    print('AS.CLAY_IDS =', json.dumps(list(OBJ)))

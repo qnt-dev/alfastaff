@@ -3,8 +3,30 @@
 <base href="../">
 <title>Clay map regression checks</title>
 <style>:root{--frame:#111111;--accent:#c41718;--accent-3:#e94849}body{margin:20px;background:#111;color:white;font:14px monospace}.map{width:342px;height:455px}canvas{display:block}pre{white-space:pre-wrap}</style>
-<div class="map"></div><pre id="result">Run clayRegression.run() in the browser console.</pre>
+<div class="map"></div>
+<p><button type="button" data-check="load">Запустить проверку загрузки</button> <button type="button" data-check="resources">Запустить проверку ресурсов</button> <button type="button" data-check="cadence">Проверить частоту браузера</button></p>
+<pre id="result" role="status">Выберите проверку.</pre>
 <script src="assets/vendor/three.min.js"></script>
-<script src="js/clay-map.js"></script>
-<script src="tools/clay-regression.js"></script>
-<script src="tools/clay-lifecycle.js"></script>
+<script src="js/clay-holo.js?v=20261029-perf1"></script>
+<script src="js/clay-map.js?v=20261029-perf1"></script>
+<script src="tools/clay-regression.js?v=20261029-perf1"></script>
+<script src="tools/clay-lifecycle.js?v=20261029-perf1"></script>
+<script>
+function browserCadence() {
+  return new Promise(function (resolve) {
+    var gaps = [], previous, active = true;
+    function tick(now) { if (!active) return; if (previous !== undefined) gaps.push(now - previous); previous = now; requestAnimationFrame(tick); }
+    requestAnimationFrame(tick);
+    setTimeout(function () { active = false; var sorted = gaps.slice().sort(function(a,b){return a-b;}); resolve({rendering: false, visibility: document.visibilityState, frames: gaps.length, medianFrameGap: sorted.length ? sorted[Math.floor(sorted.length / 2)] : null, maxFrameGap: gaps.length ? Math.max.apply(null,gaps) : null}); }, 3500);
+  });
+}
+document.querySelectorAll('[data-check]').forEach(function (button) {
+  button.addEventListener('click', async function () {
+    var buttons = document.querySelectorAll('[data-check]'), result = document.getElementById('result');
+    buttons.forEach(function (b) { b.disabled = true; }); result.textContent = 'Проверка…';
+    try { result.textContent = JSON.stringify(await (button.dataset.check === 'load' ? clayRegression.run() : button.dataset.check === 'resources' ? clayLifecycle() : browserCadence()), null, 2); }
+    catch (error) { result.textContent = String(error && error.stack || error); }
+    finally { buttons.forEach(function (b) { b.disabled = false; }); }
+  });
+});
+</script>

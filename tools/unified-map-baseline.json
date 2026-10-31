@@ -1,0 +1,93 @@
+{
+  "note": "Frozen 2026-10-29 pre-migration core. Sofyino uses accepted wide source datasets; all other source geometry stays byte-for-value equal.",
+  "objects": {
+    "ym-sofyino": {
+      "geometrySha256": "4e5a9f2b20a7c6941605cb4b3b0182f79c70eccf78723abfc6c28a4971ad18a1",
+      "warehouseBuildings": 2
+    },
+    "ym-tarny": {
+      "geometrySha256": "42574ca17a9cfd311b7182e21aab351dffc50deabee6e89dbc93a697ae1d8106",
+      "warehouseBuildings": 1
+    },
+    "ym-kuvekino": {
+      "geometrySha256": "64182a031bf9f6e678b6208ff579d03d56ecda235134a8d16788f21009bf37f0",
+      "warehouseBuildings": 1
+    },
+    "returns-domodedovo": {
+      "geometrySha256": "5ed3d4f699f5192fdfec95d058e510030600a303013cc7d62e841f71d160afe1",
+      "warehouseBuildings": 1
+    },
+    "fm-chekhov": {
+      "geometrySha256": "f09653c68fdfd3a483fcb7599034395805e6de376f0335e30faf652b00417532",
+      "warehouseBuildings": 1
+    },
+    "fm-tolbino": {
+      "geometrySha256": "29008a53ccb8593fc7de2bd314f0cac557d45999fcd60fbffb02e5db14c12ad2",
+      "warehouseBuildings": 1
+    },
+    "fm-stupino": {
+      "geometrySha256": "73e3c923d6ba1c8057a2f273a5035a91c90bb274a13c2a3556d9d96a5bf12410",
+      "warehouseBuildings": 1
+    },
+    "fm-elektrougli": {
+      "geometrySha256": "ed9836fb83d45251fec22be43fabdf1f13c4725c0a383020282f871f495ad633",
+      "warehouseBuildings": 1
+    },
+    "wurth": {
+      "geometrySha256": "cbbaea0dfd250dfe7df1b4e5aed8a409467d2f593f46b29af3e55c4d048053f7",
+      "warehouseBuildings": 2
+    },
+    "major": {
+      "geometrySha256": "6c6d1d2563942cefbc0203180fca4783e6a8c53469c5ea4816c68ff9b1d19722",
+      "warehouseBuildings": 1
+    },
+    "lemana-south": {
+      "geometrySha256": "2ad25f0eb7619f5ef2fbad58b1de6ebe4348cdb35b76e60413dc09e6b1c5658a",
+      "warehouseBuildings": 1
+    },
+    "lemana-north": {
+      "geometrySha256": "0ffde5086a75ec880be2850c3319f18b1a7bc941fa6ccee90803ecfa2a25e529",
+      "warehouseBuildings": 1
+    },
+    "lemana-zelenograd": {
+      "geometrySha256": "c2ac79fe5cee13f8e7d2791efc3ecc83529f036bc9ef7546e36153bd2688fab9",
+      "warehouseBuildings": 1
+    },
+    "ozon-sofyino": {
+      "geometrySha256": "4e5a9f2b20a7c6941605cb4b3b0182f79c70eccf78723abfc6c28a4971ad18a1",
+      "warehouseBuildings": 2
+    },
+    "forum-auto": {
+      "geometrySha256": "51954771c905ffd8e65335ebc97bc1c186efaf3506939b1a2a0c08516b1ccf68",
+      "warehouseBuildings": 1
+    },
+    "splat": {
+      "geometrySha256": "8fd66a14e8f04148f3ffa5e2e1b1db26df0ede180113d5919da77422490457c9",
+      "warehouseBuildings": 4
+    },
+    "art-pak": {
+      "geometrySha256": "4900618e19c19ec1ae7a44a3908ca5a322a3314abb8097af42f9d3ea02cca802",
+      "warehouseBuildings": 1
+    },
+    "lemana-nn": {
+      "geometrySha256": "35dc26029b523892374387930a9bc24f4e10900a1574d12f3457a2308028afb3",
+      "warehouseBuildings": 1
+    },
+    "starodvorskie": {
+      "geometrySha256": "6972afdba1f237867fff7ee343c6d6ee3923c88329465dcf5ae3bede911ffb32",
+      "warehouseBuildings": 6
+    },
+    "sviyazhsk": {
+      "geometrySha256": "25960d29ff5b41057fb9af91d3dc4e6c076ae48b7ea0a3f5fbce3630367a3980",
+      "warehouseBuildings": 19
+    },
+    "fm-kazan": {
+      "geometrySha256": "ba97685adb6bd99ace157b1c987db81bf9e4812933677430bd273749ed297b13",
+      "warehouseBuildings": 1
+    },
+    "ym-kazan": {
+      "geometrySha256": "016d4b608fc1c830b94fcc395b7655e57c85a12f34012c7d25e2f962a34d4d37",
+      "warehouseBuildings": 1
+    }
+  }
+}

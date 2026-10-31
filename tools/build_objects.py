@@ -160,7 +160,7 @@ def advance_of(o):
     t = text(first(o, 'Сумма аванса'))
     m = re.search(r'(\d[\d ]{2,6})\s*руб\w*\s*(после\s*\d+\s*отработанных\s*смен|каждую неделю)', t, re.I)
     if not m: return None, ''
-    n = int(re.sub(r'\D', '', m.group(1)))
+    n = max(int(re.sub(r'\D', '', m.group(1))), CFG.get('advanceMin', 0))   # аванс не ниже advanceMin (решение заказчика)
     return n, f'{fmt(n)} ₽ {m.group(2).lower()}'
 
 def who_of(o):
@@ -255,7 +255,9 @@ def build(path):
         if c.get('start'):   # объект ещё не запущен: «Старт ориентировочно к 20 октября…» — первым в «Важно»
             o['start'] = c['start']; o['note'] = (c['start'] + ' ' + o.get('note', '')).strip()
         objs.append(o)
-    # офисы — из листа «Адреса офисов»; координаты — из ссылки на карту
+    # офисы — из листа «Адреса офисов»; координаты — из ссылки на карту. officesOnly — какие города показывать,
+    # officeKind — тип точки вместо угаданного по адресу (hq — головной, office, stay — заселение, dispatch — пункт отправки)
+    only, kinds = CFG.get('officesOnly'), CFG.get('officeKind', {})
     offices = []
     for f in xlsx_read.offices(path):
         u = unquote(f['map']); geo = None
@@ -266,7 +268,8 @@ def build(path):
         city = f['city'].strip().title().replace('Самарская Область П.Кинель', 'Кинель')
         kind = 'hq' if city == 'Москва' else 'stay' if re.search(r'хостел|гостиниц', f['address'] + f['how'], re.I) and not re.search(r'офис', f['how'], re.I) else 'office'
         hours = re.sub(r'[^\w\s:.,()·–—-]', '', f['hours'].replace('\n', ' · ')).strip()
-        offices.append({'city': city, 'address': clean_addr(f['address']), 'hours': hours, 'geo': geo, 'kind': kind})
+        if only and city not in only: skipped.append(f'офис {city} — нет в officesOnly'); continue
+        offices.append({'city': city, 'address': clean_addr(f['address']), 'hours': hours, 'geo': geo, 'kind': kinds.get(city, kind)})
     offices += CFG.get('extraOffices', [])
     return objs, offices, skipped, warn
 

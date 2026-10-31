@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>Альфа-Стафф — просмотр карты</title>
+<style>
+@font-face{font-family:HoverMono;src:url('assets/fonts/IBMPlexMono-400-latin.woff2') format('woff2');font-weight:400;unicode-range:U+0000-024F}
+@font-face{font-family:HoverMono;src:url('assets/fonts/IBMPlexMono-400-cyrillic.woff2') format('woff2');font-weight:400;unicode-range:U+0400-052F}
+:root{color-scheme:dark;--frame:#121212;--accent:#c41718;--accent-3:#f55b67}
+*{box-sizing:border-box}body{margin:0;background:var(--frame);color:#fff;font:14px/1.5 Arial,sans-serif}
+main{max-width:680px;margin:auto;padding:24px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{font-size:18px;margin:0}a{color:#e6a0a5;text-decoration:none}nav{display:flex;align-items:center;gap:12px;margin:18px 0;flex-wrap:wrap}
+select{flex:1;min-width:0;font:inherit;padding:9px 12px;background:#242424;color:#fff;border:1px solid #555;border-radius:7px;cursor:pointer}
+select:focus-visible,a:focus-visible{outline:2px solid #b6efff;outline-offset:3px}
+#frame{position:relative;width:100%;height:min(66vh,610px);min-height:360px;overflow:hidden}
+#frame::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(rgba(255,255,255,.55) 0 0) left top/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) left top/1.4px 16px,linear-gradient(rgba(255,255,255,.55) 0 0) right top/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) right top/1.4px 16px,linear-gradient(rgba(255,255,255,.55) 0 0) left bottom/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) left bottom/1.4px 16px,linear-gradient(rgba(255,255,255,.55) 0 0) right bottom/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) right bottom/1.4px 16px;background-repeat:no-repeat}
+#clay{position:absolute;left:-11%;top:-6%;width:122%;height:112%;pointer-events:none}canvas{display:block;width:100%;height:100%}
+#regional{position:absolute;left:50%;top:0;transform:translateX(-50%)}#regional[hidden],#clay[hidden]{display:none}#frame.is-regional::before{display:none}
+#label{--leg:40px;--rise:28.284px;position:absolute;z-index:1;width:0;height:0;pointer-events:none;color:#fff}
+#label[hidden]{display:none}
+#label i{position:absolute;background:#fff;opacity:0}
+#label .dot{width:6px;height:6px;border-radius:50%;left:-3px;top:-3px;animation:calloutDot .2s forwards}
+#label .diagonal{left:0;top:0;width:var(--leg);height:1px;transform-origin:left;animation:calloutDiagonal .2s .15s forwards}
+#label .horizontal{left:var(--rise);top:calc(-1 * var(--rise));width:var(--leg);height:1px;transform-origin:left;animation:calloutLine .2s .35s forwards}
+#label .copy{position:absolute;left:calc(var(--rise) + var(--leg));top:calc(-1 * var(--rise));transform:translateY(-50%);padding:2px 4px;background:#fff;color:#0b0a0f;width:max-content;white-space:normal;font:400 16px/1.2 HoverMono,monospace;text-transform:uppercase;opacity:0;animation:calloutCopy .15s .5s 3 forwards}
+#label.flip .diagonal{animation-name:calloutDiagonalLeft}
+#label.flip .horizontal{left:calc(-1 * (var(--rise) + var(--leg)));transform-origin:right}
+#label.flip .copy{left:auto;right:calc(var(--rise) + var(--leg))}
+@keyframes calloutDot{from{opacity:1;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+@keyframes calloutDiagonal{from{opacity:1;transform:rotate(-45deg) scaleX(0)}to{opacity:1;transform:rotate(-45deg) scaleX(1)}}
+@keyframes calloutDiagonalLeft{from{opacity:1;transform:rotate(-135deg) scaleX(0)}to{opacity:1;transform:rotate(-135deg) scaleX(1)}}
+@keyframes calloutLine{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}
+@keyframes calloutCopy{from{opacity:0;filter:blur(6px)}to{opacity:1;filter:blur(0)}}
+#frame:focus-visible{outline:1px solid #fff;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){#label i,#label .copy{animation:none;opacity:1}#label .diagonal{transform:rotate(-45deg)}#label.flip .diagonal{transform:rotate(-135deg)}}
+p{color:#aaa;margin:12px 0}#status{font-size:12px;min-height:18px}
+@media(max-width:420px){main{padding:16px 12px}header{align-items:flex-start}h1{font-size:16px}a{font-size:12px}#label{--leg:24px;--rise:16.971px}#label .copy{font-size:12px}}
+</style>
+<main>
+<header><h1>Альфа-Стафф · карта</h1><a id="site" href="index.html">На сайте ↗</a></header>
+<nav aria-label="Выбор объекта"><label for="object">Объект</label><select id="object"></select><span id="count"></span></nav>
+<div id="frame" role="img" tabindex="0" aria-label="Карта квартала. Наведите на склад, чтобы увидеть название. С клавиатуры — Enter, скрыть — Escape."><div id="clay" aria-hidden="true"></div><div id="regional" hidden><canvas></canvas><span data-geo-idx hidden></span></div><div id="label" hidden aria-hidden="true"><i class="dot"></i><i class="diagonal"></i><i class="horizontal"></i><span class="copy"></span></div></div>
+<p id="help">Наведите на здание. Голубой импульс проходит вдоль склада.</p>
+<p id="status" role="status">Загрузка карты…</p>
+</main>
+<script src="assets/vendor/three.min.js"></script>
+<script src="js/objects.js?v=20261029-perf1"></script>
+<script src="js/data.js?v=20261029-perf1"></script>
+<script src="js/roads.js?v=20261029-perf1"></script>
+<script src="js/clay-holo.js?v=20261029-perf1"></script>
+<script src="js/clay-map.js?v=20261029-perf1"></script>
+<script src="js/geo-panel.js?v=20261029-perf1"></script>
+<script>
+(function(){
+  'use strict';
+  var frame=document.getElementById('frame'),label=document.getElementById('label'),status=document.getElementById('status'),picker=document.getElementById('object'),regional=document.getElementById('regional'),api,flat;
+  var AS=window.AS,objects=(AS.OBJECTS||[]).filter(function(o){return o.geo&&(AS.CLAY_IDS||[]).indexOf(o.id)>=0;});
+  objects.forEach(function(o){var option=document.createElement('option');option.value=o.id;option.textContent=o.short;picker.appendChild(option);});
+  document.getElementById('count').textContent=String(objects.length)+' '+(objects.length%10===1&&objects.length%100!==11?'объект':objects.length%10>=2&&objects.length%10<=4&&(objects.length%100<12||objects.length%100>14)?'объекта':'объектов');
+  try{api=AS.ClayMap(document.getElementById('clay'));}catch(error){api=null;}
+  var selected='',serial=0,last=0,visible=true,touch=null;
+  var copy=label.querySelector('.copy');
+  if(document.fonts&&document.fonts.load)document.fonts.load('400 16px HoverMono','Склад Warehouse').catch(function(){});
+  function showLabel(on){label.hidden=!(on&&api&&api.isReady()&&regional.hidden);}
+  function size(){showLabel(false);if(api)api.resize(frame.clientWidth,frame.clientHeight);regional.style.width=Math.min(frame.clientWidth,frame.clientHeight/1.55)+'px';if(flat)flat.resize();}
+  function showRegional(id){
+    regional.hidden=false;frame.classList.add('is-regional');document.getElementById('clay').hidden=true;showLabel(false);size();
+    if(!flat)flat=AS.HeroGeo(regional,{regionalOnly:true,onPick:function(i){var object=AS.OBJECTS.filter(function(o){return o.geo;})[i];if(object)select(object.id);}});
+    flat.show(AS.OBJECTS.filter(function(o){return o.geo;}).findIndex(function(o){return o.id===id;}));
+    status.textContent=api?'Квартал недоступен. Показана региональная карта.':'WebGL недоступен. Показана региональная карта.';
+    document.getElementById('help').textContent='Выберите объект в списке или нажмите на точку карты.';
+  }
+  function select(id){
+    var object=objects.find(function(o){return o.id===id;});if(!object)return;
+    selected=id;var token=++serial;label.hidden=true;touch=null;status.textContent='Загрузка карты…';picker.value=id;
+    document.getElementById('site').href='index.html?clayid='+encodeURIComponent(id);
+    history.replaceState(null,'','tools/map-preview.html?clayid='+encodeURIComponent(id));
+    frame.setAttribute('aria-label','Карта квартала: '+object.short+'. Наведите на склад. С клавиатуры — Enter, скрыть — Escape.');
+    if(!api){showRegional(id);return;}
+    api.load(id).then(function(d){if(token!==serial)return;if(!d){showRegional(id);return;}regional.hidden=true;frame.classList.remove('is-regional');document.getElementById('clay').hidden=false;status.textContent='';document.getElementById('help').textContent='Наведите на здание. Голубой импульс проходит вдоль склада.';copy.textContent=object.short;showLabel(false);}).catch(function(){if(token===serial)showRegional(id);});
+  }
+  picker.addEventListener('change',function(){select(picker.value);});
+  frame.addEventListener('pointermove',function(e){if(!api||!regional.hidden)return;var r=frame.getBoundingClientRect();api.pointer((e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1);if(e.pointerType!=='touch')showLabel(!e.buttons&&api.pickWarehouse(e.clientX,e.clientY));else if(touch&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>8){touch.moved=true;showLabel(false);}});
+  frame.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')showLabel(false);if(api)api.pointer(0,0);});
+  frame.addEventListener('pointercancel',function(){touch=null;showLabel(false);});
+  frame.addEventListener('pointerdown',function(e){if(e.pointerType==='touch')touch={id:e.pointerId,x:e.clientX,y:e.clientY};else if(e.buttons)showLabel(false);});
+  frame.addEventListener('pointerup',function(e){if(!api||!regional.hidden)return;if(e.pointerType!=='touch'){showLabel(api.pickWarehouse(e.clientX,e.clientY));return;}if(!touch||touch.id!==e.pointerId)return;var t=touch;touch=null;if(!t.moved&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<=8)showLabel(api.pickWarehouse(e.clientX,e.clientY)&&label.hidden);});
+  document.addEventListener('pointerdown',function(e){if(e.pointerType==='touch'&&!frame.contains(e.target))showLabel(false);});
+  frame.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();showLabel(label.hidden);}else if(e.key==='Escape')showLabel(false);});
+  frame.addEventListener('blur',function(){showLabel(false);});
+  new ResizeObserver(size).observe(frame);
+  new IntersectionObserver(function(es){visible=es[0].isIntersecting;}).observe(frame);
+  function positionLabel(p){
+    var leg=frame.clientWidth<=366?24:40,rise=leg*Math.SQRT1_2,x=p.wh[0],y=p.wh[1];
+    copy.style.maxWidth=(frame.clientWidth-16)+'px';var rect=copy.getBoundingClientRect(),width=rect.width;
+    var flip=x+rise+leg+width>frame.clientWidth-8,dir=flip?-1:1;
+    var left=Math.max(8,Math.min(frame.clientWidth-8-width,dir>0?x+rise+leg:x-rise-leg-width));
+    var elbow=dir*rise,end=dir>0?Math.max(elbow,left-x):Math.min(elbow,left+width-x),horizontal=label.querySelector('.horizontal');
+    label.classList.toggle('flip',flip);label.style.left=x+'px';label.style.top=y+'px';
+    copy.style.left=(left-x)+'px';copy.style.right='auto';copy.style.top=(Math.max(8+rect.height/2,Math.min(frame.clientHeight-8-rect.height/2,y-rise))-y)+'px';
+    horizontal.style.left=Math.min(elbow,end)+'px';horizontal.style.width=Math.abs(end-elbow)+'px';horizontal.style.transformOrigin=end>=elbow?'left':'right';
+  }
+  function loop(now){requestAnimationFrame(loop);if(!api||!regional.hidden||document.hidden||!visible)return;var fps=api.quality().fps;if(now-last<1000/fps-2)return;last=now;api.render(now);var p=api.points();if(p&&!label.hidden)positionLabel(p);}
+  var requested=new URLSearchParams(location.search).get('clayid'),initial=objects.find(function(o){return o.id===requested;})||objects[0];
+  size();if(initial)select(initial.id);requestAnimationFrame(loop);
+})();
+</script>
+</html>

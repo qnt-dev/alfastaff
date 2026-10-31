@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><title>Профиль производительности карты</title>
+<style>body{margin:18px;background:#121212;color:#eee;font:14px monospace}button,select{font:inherit;padding:8px}#map{width:384px;height:440px;position:relative}canvas{display:block}pre{white-space:pre-wrap;overflow-wrap:anywhere}label{margin-right:12px}</style>
+<label>Объект <select id="object"><option value="fm-elektrougli">FM Logistic Электроугли</option><option value="ym-sofyino">Яндекс Маркет Софьино</option><option value="sviyazhsk">Элеватор Свияжск</option></select></label>
+<label>Синтетическая нагрузка <select id="cost"><option value="0">Нет</option><option value="60">60 мс × DPR² на кадр</option></select></label>
+<button id="run">Замерить RAF</button> <button id="timer">Контроль таймером</button> <button id="switch">Переключить объекты</button>
+<div id="map"></div><pre id="result" role="status">Выберите проверку. Дизайн карты совпадает с сайтом.</pre>
+<script src="assets/vendor/three.min.js"></script>
+<script>
+var profilerRenderer,profilePasses=[],profileTarget=null,profileGL={};
+var NativeRenderer=THREE.WebGLRenderer;
+THREE.WebGLRenderer=function(options){
+  var renderer=new NativeRenderer(options),nativeRender=renderer.render.bind(renderer),nativeTarget=renderer.setRenderTarget.bind(renderer);
+  var gl=renderer.getContext();['createProgram','deleteProgram','linkProgram','compileShader','texImage2D','texStorage2D','generateMipmap'].forEach(function(name){var native=gl[name].bind(gl);profileGL[name]=0;gl[name]=function(){profileGL[name]++;return native.apply(null,arguments);};});
+  renderer.setRenderTarget=function(target){profileTarget=target;return nativeTarget(target);};
+  renderer.render=function(scene,camera){var start=performance.now();nativeRender(scene,camera);profilePasses.push({ms:performance.now()-start,target:profileTarget?[profileTarget.width,profileTarget.height]:null,scene:scene.children.length});};
+  profilerRenderer=renderer;return renderer;
+};
+</script>
+<script src="js/clay-holo.js?v=20261029-perf1"></script><script src="js/clay-map.js?v=20261029-perf1"></script>
+<script>
+(function(){
+  var api=AS.ClayMap(document.getElementById('map'));api.resize(320,393);
+  var out=document.getElementById('result'),running=false;
+  function percentile(values,p){var a=values.slice().sort(function(a,b){return a-b;});return a.length?a[Math.min(a.length-1,Math.floor((a.length-1)*p))]:null;}
+  function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  async function sample(render,duration,timer){
+    var gaps=[],renderGaps=[],draws=[],passes=[],calls=[],triangles=[],long=[],visibility=[],qualityChanges=[],previous,lastDraw,start=performance.now(),active=true,cost=Number(document.getElementById('cost').value);
+    var observer=new PerformanceObserver(function(list){list.getEntries().forEach(function(e){long.push(e.duration);});});observer.observe({type:'longtask'});
+    function changed(){visibility.push({at:performance.now()-start,state:document.visibilityState});}document.addEventListener('visibilitychange',changed);
+    function tick(now){
+      if(!active)return;
+      if(previous!==undefined)gaps.push(now-previous);previous=now;
+      if(render && (lastDraw===undefined || now-lastDraw>=1000/api.quality().fps-2)){
+        if(lastDraw!==undefined)renderGaps.push(now-lastDraw);lastDraw=now;
+        profilerRenderer.info.autoReset=false;profilerRenderer.info.reset();profilePasses=[];
+        var t=performance.now();api.render(now);draws.push(performance.now()-t);passes.push(profilePasses);
+        calls.push(profilerRenderer.info.render.calls);triangles.push(profilerRenderer.info.render.triangles);
+        var quality=api.quality();if(!qualityChanges.length || qualityChanges[qualityChanges.length-1].scale!==quality.scale || qualityChanges[qualityChanges.length-1].fps!==quality.fps)qualityChanges.push({at:performance.now()-start,scale:quality.scale,fps:quality.fps});
+        var workUntil=performance.now()+cost*quality.scale*quality.scale;while(performance.now()<workUntil){}
+      }
+      if(timer)setTimeout(function(){tick(performance.now());},16);else requestAnimationFrame(tick);
+    }
+    tick(performance.now());await wait(duration);active=false;observer.disconnect();document.removeEventListener('visibilitychange',changed);
+    return {duration:performance.now()-start,frames:draws.length||gaps.length,frameGap:{median:percentile(gaps,.5),p95:percentile(gaps,.95),max:Math.max.apply(null,[0].concat(gaps))},renderGap:{median:percentile(renderGaps,.5),p95:percentile(renderGaps,.95),max:Math.max.apply(null,[0].concat(renderGaps))},qualityChanges:qualityChanges,cpuDraw:{median:percentile(draws,.5),p95:percentile(draws,.95),max:Math.max.apply(null,[0].concat(draws))},maxLongTask:Math.max.apply(null,[0].concat(long)),visibility:visibility,frameCalls:Math.max.apply(null,[0].concat(calls)),triangles:Math.max.apply(null,[0].concat(triangles)),slowestFramePasses:passes[draws.indexOf(Math.max.apply(null,draws))]||[]};
+  }
+  async function run(timer){
+    if(running)return;running=true;document.querySelectorAll('button').forEach(function(b){b.disabled=true;});out.textContent='Контроль без отрисовки…';
+    try{
+      var gl=profilerRenderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+      var report={environment:{renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER),version:gl.getParameter(gl.VERSION),dpr:devicePixelRatio,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,visibility:document.visibilityState,focused:document.hasFocus(),canvas:[gl.drawingBufferWidth,gl.drawingBufferHeight],attributes:gl.getContextAttributes()},scheduler:timer?'timer':'RAF',syntheticPixelWork:Number(document.getElementById('cost').value)};
+      report.control=await sample(false,1800,false);
+      out.textContent='Загрузка карты…';var t=performance.now();await api.load(document.getElementById('object').value);report.loadMs=performance.now()-t;
+      out.textContent='Прогрев карты…';report.cold=await sample(true,1500,timer);
+      out.textContent='Замер готовой карты…';report.warm=await sample(true,5000,timer);report.quality=api.quality();report.memory=profilerRenderer.info.memory;report.programs=profilerRenderer.info.programs.length;
+      out.textContent=JSON.stringify(report,null,2);
+    }catch(error){out.textContent=String(error.stack||error);}finally{running=false;profilerRenderer.info.autoReset=true;document.querySelectorAll('button').forEach(function(b){b.disabled=false;});}
+  }
+  document.getElementById('run').addEventListener('click',function(){run(false);});document.getElementById('timer').addEventListener('click',function(){run(true);});
+  document.getElementById('switch').addEventListener('click',async function(){
+    if(running)return;running=true;document.querySelectorAll('button').forEach(function(b){b.disabled=true;});var rows=[];
+    try{
+      for(var id of ['fm-elektrougli','wurth','fm-elektrougli','ym-sofyino','wurth']){
+        out.textContent='Переключение: '+id;var before=Object.assign({},profileGL),start=performance.now();await api.load(id);var loaded=performance.now();api.render(loaded);var drawn=performance.now();await wait(200);api.render(performance.now());
+        rows.push({id:id,loadMs:loaded-start,firstDraw:drawn-loaded,operations:Object.fromEntries(Object.keys(profileGL).map(function(k){return[k,profileGL[k]-before[k]];})),programs:profilerRenderer.info.programs.length,memory:Object.assign({},profilerRenderer.info.memory)});
+      }
+      out.textContent=JSON.stringify(rows,null,2);
+    }catch(error){out.textContent=String(error.stack||error);}finally{running=false;document.querySelectorAll('button').forEach(function(b){b.disabled=false;});}
+  });
+})();
+</script>
+</html>

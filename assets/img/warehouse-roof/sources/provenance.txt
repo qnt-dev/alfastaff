@@ -1,0 +1,24 @@
+Brand assets, downloaded 2026-10-29. Product code not edited by asset researcher.
+
+MARKET
+Ready file: market-logo.svg
+Size/viewBox: 232 x 34.3064. Bytes: 5450.
+Official source page: https://partner.market.yandex.ru/
+Official header SVG URL: https://avatars.mds.yandex.net/get-lpc/14837328/160cb23a-15b8-4c22-829a-db2799baa4ab/orig
+Unmodified download: official-market-header.svg (232 x 49, 16063 bytes).
+Derivation: remove only separate last path containing seller tagline (original root child index 5); crop height/viewBox to 34.3064. Remaining vector paths, colors and clipPath unchanged.
+
+OZON
+Ready file: ozon-logo.svg
+Size/viewBox: 485 x 106. Blue #005BFF. Bytes: 1361.
+Direct source URL: https://static.tildacdn.com/tild3438-3737-4138-b830-393232666130/logo-logo-ozon-blue.svg
+Provenance page: https://commons.wikimedia.org/wiki/File:Ozon_logo_clear.svg
+Wikimedia attributes original source to Ozon, dated 2020-09-02, and links directly to the downloaded Tilda URL.
+Downloaded SVG is unchanged. No contours were invented or traced.
+Current official brand reference: https://brandlab.ozon.ru/guide/logo_guide
+Current guide permits blue and white logotype. Its official ZIP URL was confirmed via the site's download link but local download timed out. Byte-identical comparison to that ZIP has not been performed.
+Confirmed official ZIP: https://cdn.ozone.ru/s3/ozon-disk-api/Brand_Ozon/Design_Team/Web_Design/Guides_Files/Logo_Ozon_1734337486.zip
+
+SHA256 market-logo.svg: 0b7d3825142ffa0ef97a9c71e621949ed5167ad545c35ef785431b1c747ab38c
+
+SHA256 ozon-logo.svg: d86e26045c77de1ac749cb314194d7d6f79c807945607ab6fe81801a5e37cc67
