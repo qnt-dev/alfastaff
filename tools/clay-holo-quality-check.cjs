@@ -99,7 +99,7 @@ async function run() {
     }
     assert.equal(h.renders.filter(value => typeof value === 'number').length, 22);
     assert.deepEqual(h.requests, ids.map(id => 'data/clay/' + id + '.json?v=20261103-marks2'));
-    assert.ok(h.workers.every(worker => worker.url.endsWith('clay-worker.js?v=20261103-tie-all1')));
+    assert.ok(h.workers.every(worker => worker.url.endsWith('clay-worker.js?v=20261104-plate1')));
     assert.ok(h.messages.every(message => !message.config.theme && !message.config.frameHex));
   });
   await check('preparation emits a packed maquette mask without route meshes', async () => {
@@ -334,8 +334,9 @@ async function run() {
     h.data.b.push({ wh: true, warehouseId: 'neighbor', h: 40, p: [[50,0],[60,0],[60,10],[50,10]] });
     h.data.b.push({ host: true, h: 7, p: [[-60,0],[-50,0],[-50,10],[-60,10]] });
     const before = JSON.stringify(h.data);
-    const prepared = await h.ctx.AS.prepareClay(h.data, { id: 'ym-sofyino', frame: [360, 500] });
+    const prepared = await h.ctx.AS.prepareClay(h.data, { id: 'ym-sofyino', frame: [360, 500], maquette: { halfX: 200, halfZ: 200, depth: 20, warehouseScale: 1, buildingScale: 1 } });
     assert.equal(prepared.pinHeight, 12); assert.ok(prepared.buildings.host.position.length > 0);
+    await assert.rejects(h.ctx.AS.prepareClay(h.data, { id: 'ym-sofyino', frame: [360, 500] }), /needs a maquette/, 'no preparation without a maquette');
     assert.equal(JSON.stringify(h.data), before);
   });
   await check('worker transfers each immutable geometry buffer once with the road bitmap', async () => {
@@ -345,7 +346,7 @@ async function run() {
     h.ctx.importScripts = (...urls) => imports.push(...urls);
     h.ctx.postMessage = (message, resources) => { reply = message; transfer = resources; };
     vm.runInContext(fs.readFileSync(path.join(base, 'js/clay-worker.js'), 'utf8'), h.ctx);
-    await h.ctx.onmessage({ data: { id: 7, data: h.data, config: { id: 'ym-sofyino', frame: [360, 500] } } });
+    await h.ctx.onmessage({ data: { id: 7, data: h.data, config: { id: 'ym-sofyino', frame: [360, 500], maquette: { halfX: 200, halfZ: 200, depth: 20, warehouseScale: 1, buildingScale: 1 } } } });
     assert.equal(reply.id, 7); assert.equal(reply.error, undefined);
     assert.equal(transfer[0], reply.prepared.ground); assert.equal(new Set(transfer).size, transfer.length);
     assert.equal(transfer.length, 3, 'bitmap plus host position and normal buffers');

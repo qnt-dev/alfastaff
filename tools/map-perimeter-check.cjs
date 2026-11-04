@@ -20,7 +20,8 @@ for (const object of context.AS.OBJECTS) {
   data.roads=[];
   const scene=new T.Scene(), resources=[], h=H(T,renderer);
   const track=x=>(resources.push(x),x);
-  h.build(scene,{size:data.size,far:data.far,buildings:{}},data,{ground:track(new T.Texture()),track,geometry:track});
+  const half=Math.round(0.8*data.size);   // плита макета, как в js/clay-map.js; высоты без масштаба
+  h.build(scene,{size:data.size,far:data.far,buildings:{},maquette:{halfX:half,halfZ:half,depth:32,warehouseScale:1,buildingScale:1},maquetteRoads:[]},data,{ground:track(new T.Texture()),track,geometry:track});
   const roofs=data.b.filter(b=>b.wh && b.warehouseId===data.selectedWarehouse);
   assert.equal(h.warehouseTargets().length,roofs.length,object.id+' targets every selected building');
   const outlines=scene.children.filter(n=>n.name==='warehouse-perimeter' && n.userData.warehouseId===data.selectedWarehouse);

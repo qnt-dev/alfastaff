@@ -65,7 +65,7 @@ function fixture(kind, options = {}) {
     geometry(resource) { return resource; },
     invalidate() { invalidations++; }
   };
-  const prepared = { size: data.size, far: data.far,
+  const prepared = { size: data.size, far: data.far, maquette: { halfX: 550, halfZ: 520, depth: 32, warehouseScale: 1, buildingScale: 1 }, maquetteRoads: [],
     buildings: { block: new T.BoxGeometry(2, 2, 2), host: new T.BoxGeometry(3, 2, 2) } };
   holo.build(scene, prepared, data, resources);
   return { T, scene, camera, renderer, captures, holo, data, images, tracked, resources, prepared,

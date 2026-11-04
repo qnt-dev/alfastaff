@@ -34,7 +34,7 @@ function fixture(reduce = false) {
     const data = JSON.parse(fs.readFileSync(path.join(root, 'data/clay', id + '.json'), 'utf8')); data.roads = [];
     const resources = { ground: new Texture(), track: x => (local.push(x), x), geometry: x => x,
       invalidate: () => { invalidations++; } };
-    city.build(scene, { size: data.size, far: data.far, buildings: {} }, data, resources);
+    city.build(scene, { size: data.size, far: data.far, buildings: {}, maquette: { halfX: 550, halfZ: 520, depth: 32, warehouseScale: 1, buildingScale: 1 }, maquetteRoads: [] }, data, resources);
     return data;
   }
   function complete() { for (const image of images.slice()) if (image.onload) image.onload(); }

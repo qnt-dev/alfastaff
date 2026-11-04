@@ -40,7 +40,8 @@ function fixture(throwOnGlow, initialRatio = 1) {
     { warehouseId:'selected', wh: true, h: 6, p: [[4, 0], [8, 0], [8, 2], [4, 2]] },
     { warehouseId:'other', wh: true, h: 6, p: [[12, 0], [16, 0], [16, 2], [12, 2]] }
   ] };
-  const prepared = { size: 100, far: 200, buildings: { block: blockGeo, host: hostGeo } };
+  const prepared = { size: 100, far: 200, buildings: { block: blockGeo, host: hostGeo },
+    maquette: { halfX: 60, halfZ: 60, depth: 10, warehouseScale: 1, buildingScale: 1 }, maquetteRoads: data.roads };
   const resources = { ground: new T.Texture(), track: value => value, geometry: value => value };
   holo.build(scene, prepared, data, resources);
   holo.resize(400 * initialRatio, 200 * initialRatio);
@@ -88,8 +89,9 @@ function checkGlowCapture(h) {
   const traffic = glow.filter(item => item.node.isPoints || (item.node.isLine && !item.node.material.uniforms?.uBloomOnly));
   assert.ok(traffic.length >= 2, 'fixture creates moving heads and tails');
   assert.ok(traffic.every(item => item.visible === false), 'moving cars and tails are hidden in glow pass');
-  const ground = glow.find(item => item.node.isMesh && item.node.material.uniforms?.uRoads);
-  assert.ok(ground && ground.visible === false, 'ground is hidden in glow pass');
+  const ground = glow.find(item => item.node.name === 'maquette-ground');
+  assert.ok(ground && ground.visible === true, 'maquette ground stays in the glow pass');
+  assert.ok(ground.material.isMeshBasicMaterial && ground.material.color.getHex() === 0, 'maquette ground is a black depth occluder for glow');
 }
 
 function checkRestored(h) {

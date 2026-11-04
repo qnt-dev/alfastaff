@@ -32,7 +32,7 @@
       route: line(data.route), pin: data.pin ? point(data.pin) : data.pin
     });
   }
-  var workerURL = new URL('clay-worker.js?v=20261103-tie-all1', document.currentScript.src).href;
+  var workerURL = new URL('clay-worker.js?v=20261104-plate1', document.currentScript.src).href;
 
   AS.ClayMap = function (el, options) {
     options = options || {};
@@ -148,7 +148,7 @@
       if (!entry.groundTexture) {
         var ground = entry.groundTexture = new T.Texture(entry.prepared.ground);
         // The worker bakes bitmap upload orientation. Upload this texture once.
-        ground.flipY = false; ground.colorSpace = entry.prepared.maquette ? T.NoColorSpace : T.SRGBColorSpace;
+        ground.flipY = false; ground.colorSpace = T.NoColorSpace;   // упакованная маска — линейные данные
         ground.anisotropy = 8; ground.needsUpdate = true;
         Object.keys(entry.prepared.buildings).forEach(function (name) {
           var spec = entry.prepared.buildings[name]; entry.backgrounds.set(spec, geometry(spec));
@@ -239,14 +239,12 @@
       resources.frameHeight = f[1]; resources.tilt = config.camera.tilt; resources.mapSize = D.size;   // вывеска на маленькой крыше (clay-holo.js)
       city = city || AS.ClayHolo(T, renderer);
       city.build(scene, prepared, D, resources);
-      if (prepared.maquette) {
-        var model = prepared.maquette; plateWorld = [];
-        [-model.halfX - 4.5, model.halfX + 4.5].forEach(function (x) {
-          [-model.halfZ - 4.5, model.halfZ + 4.5].forEach(function (z) {
-            [-(model.depth || 32), 0].forEach(function (y) { plateWorld.push(new T.Vector3(x, y, z)); });
-          });
+      var model = prepared.maquette; plateWorld = [];   // углы плиты — для рамки кадра в панели
+      [-model.halfX - 4.5, model.halfX + 4.5].forEach(function (x) {
+        [-model.halfZ - 4.5, model.halfZ + 4.5].forEach(function (z) {
+          [-(model.depth || 32), 0].forEach(function (y) { plateWorld.push(new T.Vector3(x, y, z)); });
         });
-      }
+      });
       if (prepared.hostAt) hostAt = new T.Vector3().fromArray(prepared.hostAt);
       if (prepared.awayAt) awayAt = new T.Vector3().fromArray(prepared.awayAt);
       var height = prepared.pinHeight, targets = city.warehouseTargets ? city.warehouseTargets() : [];

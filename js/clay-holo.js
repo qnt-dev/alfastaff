@@ -110,26 +110,13 @@
   // Matte surfaces receive a restrained cold response. They never become area emitters:
   // a bright filled roof reads as a white screen instead of the reference's thin structure.
   var F_SOLID = 'uniform vec3 uBase; uniform vec3 uTop; uniform vec3 uFlashCol; uniform float uBloomOnly; varying vec3 vWN; varying vec3 vW;' + SCAN
-    + ' void main(){ vec3 n = normalize(vWN); float lam = max(dot(n, normalize(vec3(-0.4, 0.85, 0.35))), 0.0);'
-    + '  vec3 c = mix(uBase, uTop, 0.18 + 0.82 * lam);'
+    + ' void main(){ vec3 n = normalize(vWN); float lam = max(dot(n, normalize(vec3(-0.65, 0.8, -0.45))), 0.0);'
+    + '  vec3 c = mix(uBase, uTop, 0.035 + 0.965 * pow(lam, 1.35));'
     + '  float phase = pulsePhase(vW), distance = abs(phase - 0.92);'
     + '  float response = uGain * (1.0 - smoothstep(0.04, 0.2, min(distance, 1.0 - distance)));'
     + '  vec3 reflected = uFlashCol * response * (0.008 + 0.012 * max(n.y, 0.0));'
     + '  gl_FragColor = vec4(mix(c + reflected, vec3(0.0), uBloomOnly), 1.0); }';
-  // The local Sofyino study changes only matte illumination. The same blue
-  // reflection, sweep equations and separate perimeter source remain intact.
-  var F_MAQUETTE_SOLID = F_SOLID.replace(
-    'float lam = max(dot(n, normalize(vec3(-0.4, 0.85, 0.35))), 0.0);',
-    'float lam = max(dot(n, normalize(vec3(-0.65, 0.8, -0.45))), 0.0);'
-  ).replace('vec3 c = mix(uBase, uTop, 0.18 + 0.82 * lam);',
-    'vec3 c = mix(uBase, uTop, 0.035 + 0.965 * pow(lam, 1.35));');
-  // земля: прозрачная, добавочный свет (фон панели не темнеет); сетка 22 м и след дорог — едва заметные: в линейном цвете
-  // доли процента — на экране после перевода в sRGB это уже заметная линия
   var V_GROUND = 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
-  var F_GROUND = 'uniform sampler2D uRoads; uniform float uFar; uniform vec3 uColor; varying vec3 vW;'
-    + ' void main(){ float road = texture2D(uRoads, vec2(vW.x, -vW.z) / (2.0 * uFar) + 0.5).a;'
-    + '  vec2 g = vW.xz / 22.0, f = abs(fract(g - 0.5) - 0.5) / fwidth(g); float grid = 1.0 - min(min(f.x, f.y), 1.0);'
-    + '  gl_FragColor = vec4(uColor, road * 0.006 + grid * 0.0035); }';
   // One existing texture carries roads, vegetation and static footprint contact.
   // This opaque finite surface needs no grid, shadow map or additional pass.
   var F_MAQUETTE_GROUND = 'uniform sampler2D uRoads; uniform float uFar; uniform vec2 uHalf; varying vec3 vW;'
@@ -163,7 +150,7 @@
     + '  vec3 c = mix(uBase, uTop, 0.1 + 0.9 * pow(max(dot(n, normalize(vec3(0.25, 0.9, 0.35))), 0.0), 1.4));'
     + '  float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0), side = tieSide(2.4);'
     + '  gl_FragColor = vec4(c + uRim * rim * (0.35 + 0.65 * side) + uSphere * tieFace(n) * side + uWaveCol * tieLit(vW, normalize(vWN)), 1.0); }';
-  var F_TIE_SOLID = F_MAQUETTE_SOLID.replace('varying vec3 vWN; varying vec3 vW;',
+  var F_TIE_SOLID = F_SOLID.replace('varying vec3 vWN; varying vec3 vW;',
     'varying vec3 vWN; varying vec3 vW; varying vec3 vN; uniform vec3 uSphere; uniform float uResX;' + TIE_WAVE + TIE_SIDE)
     .replace('  gl_FragColor = vec4(mix(c + reflected, vec3(0.0), uBloomOnly), 1.0); }',
       '  c += uSphere * tieFace(normalize(vN)) * tieSide(2.4) + uWaveCol * tieLit(vW, n);'
@@ -326,7 +313,7 @@
     function col(hex, k) { return new T.Color(hex).multiplyScalar(k || 1); }
     var time = { value: 0 }, gain = { value: reduce ? 0 : 1 }, flashCol = { value: col('#1677ff') }, warehouseTargets = [];
     function scanUniforms() { return { uAxis: { value: new T.Vector2(1, 0) }, uMin: { value: 0 }, uSpan: { value: 1 }, uTime: time, uGain: { value: 0 } }; }
-    function solid(base, top, shader) { return new T.ShaderMaterial({ vertexShader: V_WORLD, fragmentShader: shader || F_SOLID,
+    function solid(base, top, shader) { return new T.ShaderMaterial({ vertexShader: V_WORLD, fragmentShader: shader,
       uniforms: Object.assign(scanUniforms(), { uBase: { value: col(base) }, uTop: { value: col(top) }, uFlashCol: flashCol, uBloomOnly: { value: 0 } }) }); }
     // связка со сферой: общие значения света сферы и волны — у плиты, земли, домов и складов макета
     var sphereBase = col('#ff1f2e', 0.32), sphereLight = { value: sphereBase.clone() }, resX = { value: 1 };
@@ -336,9 +323,6 @@
       uniforms: Object.assign({ uBase: { value: col(base) }, uTop: { value: col(top) }, uRim: { value: col('#ff2f45', 0.32) } }, tieU) }); }
     function tieSolid(base, top) { var m = solid(base, top, F_TIE_SOLID); Object.assign(m.uniforms, tieU); return m; }
     var M = {
-      block: solid('#260911', '#8a2940'),
-      host: solid('#3c0f18', '#a4394c'),
-      wh: solid('#530c10', '#bc181e'),
       maquetteBlock: tieSolid('#26080c', '#b83b42'),
       maquetteHost: tieSolid('#320a0e', '#ca4248'),
       maquetteWh: tieSolid('#3d080b', '#e6262a'),
@@ -355,8 +339,6 @@
         transparent: true, depthWrite: false, blending: T.NormalBlending }),
       whEdge: new T.ShaderMaterial(Object.assign({ vertexShader: V_LINE, fragmentShader: F_LINE,
         uniforms: Object.assign(scanUniforms(), { uColor: { value: col('#d83d52', 0.5) }, uFlashCol: flashCol, uOpacity: { value: 0.85 }, uBloomOnly: { value: 0 } }) }, add)),
-      ground: new T.ShaderMaterial({ vertexShader: V_GROUND, fragmentShader: F_GROUND, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-        uniforms: { uRoads: { value: null }, uFar: { value: 1 }, uColor: { value: col('#ff5a64') } } }),
       dot: new T.ShaderMaterial(Object.assign({ vertexShader: V_DOT, fragmentShader: F_DOT, uniforms: { uPx: { value: 1 } } }, add)),
       tail: new T.ShaderMaterial(Object.assign({ vertexShader: V_TAIL, fragmentShader: F_TAIL }, add)),
       signLetters: new T.ShaderMaterial({ vertexShader: V_SIGN, fragmentShader: F_SIGN,
@@ -370,7 +352,7 @@
     var pinMat = new T.MeshBasicMaterial({ color: '#ffffff' });
     // Scene owners track geometry. This renderer owns reusable materials and a
     // four-entry GPU texture LRU, so a map switch cannot destroy warm programs.
-    var solidPool = [], maquetteSolidPool = [], edgePool = [], roofPool = [], signPool = [], signFacePool = [], roofSlot = 0, disposed = false;
+    var solidPool = [], edgePool = [], roofPool = [], signPool = [], signFacePool = [], roofSlot = 0, disposed = false;
     var roofTextures = new Map(), activeRoofFiles = new Set(), ROOF_CACHE_LIMIT = 4;
     function pooled(pool, index, template) {
       return pool[index] || (pool[index] = template.clone());
@@ -392,7 +374,7 @@
       roofEpoch++;
       roofImages.forEach(function (image) { image.onload = image.onerror = null; }); roofImages = [];
       activeRoofFiles.clear(); roofSlot = 0;
-      solidPool.concat(maquetteSolidPool, edgePool, roofPool, signPool, signFacePool).forEach(function (material) {
+      solidPool.concat(edgePool, roofPool, signPool, signFacePool).forEach(function (material) {
         if (material.uniforms.uGain) material.uniforms.uGain = { value: 0 };
         if (material.uniforms.uBloomOnly) material.uniforms.uBloomOnly.value = 0;
         if (material.uniforms.uMap) material.uniforms.uMap.value = null;
@@ -400,16 +382,10 @@
     }
     // Марка на крыше (tools/build_roof_branding.py): название с городом или только название, в строку или по словам.
     // Берём ту, где буквы названия крупнее. Город остаётся, пока буквы названия с ним не мельче ROOF_LETTER_PX
-    // на экране; иначе — только название, крупно. Старые данные без roofMarks: прежние wide/compact
+    // на экране; иначе — только название, крупно. Без списка марок (roofMarks) надписи нет
     function roofMark(component, info, owned, D, o) {
       var marks = info.roofMarks;
-      if (!marks) {
-        var roof = component.members.slice().sort(function (a, b) { return polygonArea(b.p) - polygonArea(a.p); })[0];
-        var bounds = sectorFrame([roof], component.frame.axis), compact = Boolean(info.roofAssetCompact && bounds.span < bounds.width * 1.5);
-        var legacy = { file: compact ? info.roofAssetCompact : info.roofAsset, aspect: Number(compact ? info.roofCompactAspect : info.roofAspect) };
-        var placement = roofPlacement(component.members, legacy.aspect, compact, component.frame.axis);
-        return placement ? { mark: legacy, placement: placement } : null;
-      }
+      if (!marks) return null;
       var yaw = Number.isFinite(o.yaw) ? o.yaw : 0, tilt = (Number.isFinite(o.tilt) ? o.tilt : 50) * Math.PI / 180;
       // лучшая марка с городом и без него при строке вдоль axis
       function fit(axis) {
@@ -700,8 +676,8 @@
     }
     // Restore the original balanced red/pink/white flow and compact point heads.
     var PALETTE = [['#ff2a2b', 0.42, 1.2], ['#ff8a9a', 0.3, 1], ['#fff1f1', 0.28, 0.75]];
-    function makeCars(scene, D, S, track) {
-      var roads = (D.roads || []).filter(function (r) { return r.w >= 5; }).map(road).filter(function (R) {
+    function makeCars(scene, source, S, track) {
+      var roads = source.filter(function (r) { return r.w >= 5; }).map(road).filter(function (R) {
         return R.len > 30 && R.p.some(function (q) { return Math.abs(q[0]) < S * 1.5 && Math.abs(q[1]) < S * 1.5; });
       });
       if (!roads.length) return null;
@@ -771,74 +747,72 @@
         glowNodes = null;
         warehouseTargets = [];
         var S = prepared.size, F = prepared.far;
-        var maquette = prepared.maquette || null;   // макет включает clay-map.js у всех карт
-        tie.plate = maquette ? [maquette.halfX, maquette.halfZ] : null; tie.wh = null; tie.n = null; AS.tieTarget = false;
-        M.ground.uniforms.uRoads.value = null; M.maquetteGround.uniforms.uRoads.value = null;
-        var groundMaterial = maquette ? M.maquetteGround : M.ground;
+        var maquette = prepared.maquette;   // каждая карта — макет на плите (clay-map.js configFor)
+        if (!maquette) throw new Error('Clay district needs a maquette');
+        tie.plate = [maquette.halfX, maquette.halfZ]; tie.wh = null; tie.n = null; AS.tieTarget = false;
+        var groundMaterial = M.maquetteGround;
         groundMaterial.uniforms.uRoads.value = o.ground; groundMaterial.uniforms.uFar.value = F;
-        if (maquette) groundMaterial.uniforms.uHalf.value.set(maquette.halfX, maquette.halfZ);
-        var ground = new T.Mesh(o.track(new T.PlaneGeometry(maquette ? 2 * maquette.halfX : 2 * F, maquette ? 2 * maquette.halfZ : 2 * F)), groundMaterial);
-        ground.name = maquette ? 'sofyino-maquette-ground' : 'clay-ground';
-        if (maquette) {
-          ground.userData.maquetteOccluder = true;
-          var depth = maquette.depth || 20;
-          // Four short marks belong to the physical plate. One flat buffer
-          // follows its world edges; no screen-aligned or interactive frame.
-          var markVertices = [], arm = 36, markWidth = 3.5;
-          function markQuad(x0, z0, x1, z1) {
-            var loX = Math.min(x0, x1), hiX = Math.max(x0, x1), loZ = Math.min(z0, z1), hiZ = Math.max(z0, z1);
-            markVertices.push(loX, 0.12, loZ, loX, 0.12, hiZ, hiX, 0.12, hiZ,
-              loX, 0.12, loZ, hiX, 0.12, hiZ, hiX, 0.12, loZ);
-          }
-          [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
-            var x = sx * maquette.halfX, z = sz * maquette.halfZ;
-            markQuad(x, z, x - sx * arm, z - sz * markWidth);
-            markQuad(x, z - sz * markWidth, x - sx * markWidth, z - sz * arm);
-          }); });
-          var markGeometry = o.track(new T.BufferGeometry());
-          markGeometry.setAttribute('position', new T.BufferAttribute(new Float32Array(markVertices), 3));
-          var marks = new T.Mesh(markGeometry, M.maquetteMark); marks.name = 'sofyino-maquette-corner-marks';
-          marks.renderOrder = 2; scene.add(marks);
-          // Transparent black composites with the page; the smooth distance
-          // falloff reaches zero before the quad edge, avoiding a hard sheet.
-          var feather = M.maquetteShadow.uniforms.uFeather.value;
-          M.maquetteShadow.uniforms.uHalf.value.set(maquette.halfX + 4.5, maquette.halfZ + 4.5);
-          var shadow = new T.Mesh(o.track(new T.PlaneGeometry(2 * (maquette.halfX + 4.5 + feather), 2 * (maquette.halfZ + 4.5 + feather))), M.maquetteShadow);
-          shadow.name = 'sofyino-maquette-contact-shadow'; shadow.rotation.x = -Math.PI / 2;
-          shadow.position.y = -depth - 2; shadow.renderOrder = -3; scene.add(shadow);
-          // Narrow dark reveals separate the three physical strata. Restrained
-          // widening makes their matte top ledges readable without neon outlines.
-          [
-            { height: depth * 0.42, inset: 0, top: -0.04, material: M.maquetteSlab },
-            { height: depth * 0.25, inset: 2.2, top: -depth * 0.47, material: M.maquetteMiddle },
-            { height: depth * 0.25, inset: 4.5, top: -depth * 0.75, material: M.maquetteFoot }
-          ].forEach(function (layer, index) {
-            var slabGeometry = new T.BoxGeometry(2 * (maquette.halfX + layer.inset), layer.height, 2 * (maquette.halfZ + layer.inset));
-            if (index === 0) {
-              // Terrain is the lid. A second almost-coplanar box lid produces
-              // depth-buffer stripes at the district camera distance.
-              var indices = [], source = slabGeometry.index.array, normals = slabGeometry.attributes.normal;
-              for (var j = 0; j < source.length; j += 3) {
-                if (normals.getY(source[j]) > 0.9) continue;
-                indices.push(source[j], source[j + 1], source[j + 2]);
-              }
-              slabGeometry.setIndex(indices); slabGeometry.clearGroups();
-            }
-            var slab = new T.Mesh(o.track(slabGeometry), layer.material);
-            slab.name = 'sofyino-maquette-slab-' + (index + 1); slab.userData.maquetteOccluder = true;
-            slab.position.y = layer.top - layer.height / 2; scene.add(slab);
-          });
+        groundMaterial.uniforms.uHalf.value.set(maquette.halfX, maquette.halfZ);
+        var ground = new T.Mesh(o.track(new T.PlaneGeometry(2 * maquette.halfX, 2 * maquette.halfZ)), groundMaterial);
+        ground.name = 'maquette-ground';
+        ground.userData.maquetteOccluder = true;
+        var depth = maquette.depth || 20;
+        // Four short marks belong to the physical plate. One flat buffer
+        // follows its world edges; no screen-aligned or interactive frame.
+        var markVertices = [], arm = 36, markWidth = 3.5;
+        function markQuad(x0, z0, x1, z1) {
+          var loX = Math.min(x0, x1), hiX = Math.max(x0, x1), loZ = Math.min(z0, z1), hiZ = Math.max(z0, z1);
+          markVertices.push(loX, 0.12, loZ, loX, 0.12, hiZ, hiX, 0.12, hiZ,
+            loX, 0.12, loZ, hiX, 0.12, hiZ, hiX, 0.12, loZ);
         }
+        [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
+          var x = sx * maquette.halfX, z = sz * maquette.halfZ;
+          markQuad(x, z, x - sx * arm, z - sz * markWidth);
+          markQuad(x, z - sz * markWidth, x - sx * markWidth, z - sz * arm);
+        }); });
+        var markGeometry = o.track(new T.BufferGeometry());
+        markGeometry.setAttribute('position', new T.BufferAttribute(new Float32Array(markVertices), 3));
+        var marks = new T.Mesh(markGeometry, M.maquetteMark); marks.name = 'maquette-corner-marks';
+        marks.renderOrder = 2; scene.add(marks);
+        // Transparent black composites with the page; the smooth distance
+        // falloff reaches zero before the quad edge, avoiding a hard sheet.
+        var feather = M.maquetteShadow.uniforms.uFeather.value;
+        M.maquetteShadow.uniforms.uHalf.value.set(maquette.halfX + 4.5, maquette.halfZ + 4.5);
+        var shadow = new T.Mesh(o.track(new T.PlaneGeometry(2 * (maquette.halfX + 4.5 + feather), 2 * (maquette.halfZ + 4.5 + feather))), M.maquetteShadow);
+        shadow.name = 'maquette-contact-shadow'; shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = -depth - 2; shadow.renderOrder = -3; scene.add(shadow);
+        // Narrow dark reveals separate the three physical strata. Restrained
+        // widening makes their matte top ledges readable without neon outlines.
+        [
+          { height: depth * 0.42, inset: 0, top: -0.04, material: M.maquetteSlab },
+          { height: depth * 0.25, inset: 2.2, top: -depth * 0.47, material: M.maquetteMiddle },
+          { height: depth * 0.25, inset: 4.5, top: -depth * 0.75, material: M.maquetteFoot }
+        ].forEach(function (layer, index) {
+          var slabGeometry = new T.BoxGeometry(2 * (maquette.halfX + layer.inset), layer.height, 2 * (maquette.halfZ + layer.inset));
+          if (index === 0) {
+            // Terrain is the lid. A second almost-coplanar box lid produces
+            // depth-buffer stripes at the district camera distance.
+            var indices = [], source = slabGeometry.index.array, normals = slabGeometry.attributes.normal;
+            for (var j = 0; j < source.length; j += 3) {
+              if (normals.getY(source[j]) > 0.9) continue;
+              indices.push(source[j], source[j + 1], source[j + 2]);
+            }
+            slabGeometry.setIndex(indices); slabGeometry.clearGroups();
+          }
+          var slab = new T.Mesh(o.track(slabGeometry), layer.material);
+          slab.name = 'maquette-slab-' + (index + 1); slab.userData.maquetteOccluder = true;
+          slab.position.y = layer.top - layer.height / 2; scene.add(slab);
+        });
         ground.rotation.x = -Math.PI / 2; ground.renderOrder = -2; scene.add(ground);
         ['block', 'host'].forEach(function (name) {
-          var material = maquette ? M[name === 'block' ? 'maquetteBlock' : 'maquetteHost'] : M[name];
+          var material = M[name === 'block' ? 'maquetteBlock' : 'maquetteHost'];
           if (prepared.buildings[name]) scene.add(new T.Mesh(o.geometry(prepared.buildings[name]), material));
         });
-        var warehouseScale = maquette && Number.isFinite(maquette.warehouseScale) && maquette.warehouseScale > 0 ? maquette.warehouseScale : 1;
+        var warehouseScale = Number.isFinite(maquette.warehouseScale) && maquette.warehouseScale > 0 ? maquette.warehouseScale : 1;
         // View-only copies keep body, perimeter, branding and hover geometry at
         // one height without changing canonical buildings or shared footprints.
         var whs = (D.b || []).filter(function (b) { return b.wh; }).map(function (b) {
-          return maquette ? Object.assign({}, b, { h: Math.max(3, b.h) * warehouseScale }) : b;
+          return Object.assign({}, b, { h: Math.max(3, b.h) * warehouseScale });
         });
         if (!D.selectedWarehouse || !D.warehouses || !D.warehouses[D.selectedWarehouse] || !whs.some(function (b) { return b.warehouseId === D.selectedWarehouse; })) {
           throw new Error('No mapped roof for selected warehouse ' + (D.selectedWarehouse || ''));
@@ -858,14 +832,14 @@
           function assign(mat) {
             mat.uniforms.uAxis.value.set(f.axis[0], f.axis[1]); mat.uniforms.uMin.value = f.min; mat.uniforms.uSpan.value = f.span;
             mat.uniforms.uTime = time; mat.uniforms.uGain = component.warehouseId === D.selectedWarehouse ? gain : { value: 0 };
-            if (maquette) Object.assign(mat.uniforms, tieU);   // копия из пула: вернуть общие значения волны
+            Object.assign(mat.uniforms, tieU);   // копия из пула: вернуть общие значения волны
             return mat;
           }
-          var material = assign(pooled(maquette ? maquetteSolidPool : solidPool, i, maquette ? M.maquetteWh : M.wh)); material.transparent = false;
+          var material = assign(pooled(solidPool, i, M.maquetteWh)); material.transparent = false;
           var mesh = new T.Mesh(geo, material); mesh.userData.warehouseId = b.warehouseId || ''; scene.add(mesh);
           if (component.warehouseId === D.selectedWarehouse) warehouseTargets.push(mesh);
         });
-        if (tie.plate && warehouseTargets.length) {   // склад для волны: центр выбранного склада на земле
+        if (warehouseTargets.length) {   // склад для волны: центр выбранного склада на земле
           var whBox = new T.Box3();
           warehouseTargets.forEach(function (mesh) { mesh.geometry.computeBoundingBox(); whBox.union(mesh.geometry.boundingBox); });
           tie.wh = [(whBox.min.x + whBox.max.x) / 2, (whBox.min.z + whBox.max.z) / 2]; AS.tieTarget = true;
@@ -875,15 +849,14 @@
           edge.name = 'warehouse-perimeter'; edge.userData.warehouseId = component.warehouseId; scene.add(edge);
         });
         var brands = brandComponents(components, D);
-        // край, за который не выходит надпись на земле: плита макета, у карты в рамке — середина кадра
-        o.groundBounds = maquette ? [maquette.halfX - 8, maquette.halfZ - 8] : [S * 0.7, S * 0.7];
+        o.groundBounds = [maquette.halfX - 8, maquette.halfZ - 8];   // надпись на земле не выходит за плиту
         var tops = Object.create(null), owned = Object.create(null);   // высота и корпуса склада — для вывески
         whs.forEach(function (b) {
           tops[b.warehouseId] = Math.max(tops[b.warehouseId] || 0, Math.max(3, b.h));
           (owned[b.warehouseId] || (owned[b.warehouseId] = [])).push(b);
         });
         Object.keys(brands).forEach(function (id) { addRoofBrand(scene, brands[id].component, D, tops[id], owned[id], o); });
-        cars = makeCars(scene, maquette ? { roads: prepared.maquetteRoads || [] } : D, S, o.track);
+        cars = makeCars(scene, prepared.maquetteRoads || [], S, o.track);
         last = 0;
         if (cars) moveCars(0);
       },
@@ -922,16 +895,15 @@
       clear: function () {
         cancelRoofBrand(); cars = null; warehouseTargets = []; glowNodes = null;
         tie.plate = tie.wh = null; AS.tieTarget = false;
-        M.ground.uniforms.uRoads.value = null; M.maquetteGround.uniforms.uRoads.value = null;
+        M.maquetteGround.uniforms.uRoads.value = null;
       },
       dispose: function () {
         if (disposed) return;
         disposed = true; cancelRoofBrand(); cars = null; warehouseTargets = []; glowNodes = null;
         roofTextures.forEach(function (texture) { texture.dispose(); }); roofTextures.clear();
-        solidPool.concat(maquetteSolidPool, edgePool, roofPool, signPool, signFacePool).forEach(function (material) { material.dispose(); });
-        solidPool = []; maquetteSolidPool = []; edgePool = []; roofPool = []; signPool = []; signFacePool = [];
+        solidPool.concat(edgePool, roofPool, signPool, signFacePool).forEach(function (material) { material.dispose(); });
+        solidPool = []; edgePool = []; roofPool = []; signPool = []; signFacePool = [];
         Object.keys(M).forEach(function (key) { M[key].dispose(); });
-        M.ground.uniforms.uRoads.value = null;
         M.maquetteGround.uniforms.uRoads.value = null;
         pinMat.dispose(); black.dispose(); bright.dispose(); blur.dispose(); comp.dispose();
         rt.dispose(); trafficA.dispose(); trafficB.dispose();

@@ -54,9 +54,9 @@ function fixture(reduce = false) {
       edge: scene.children.find(node => node.name === 'warehouse-perimeter' && node.userData.warehouseId === data.selectedWarehouse),
       ground: scene.children.find(node => /ground$/.test(node.name)),
       slabs: scene.children.filter(node => /maquette-slab/.test(node.name)),
-      marks: scene.children.find(node => node.name === 'sofyino-maquette-corner-marks'),
-      shadow: scene.children.find(node => node.name === 'sofyino-maquette-contact-shadow'),
-      floor: scene.children.find(node => node.name === 'sofyino-maquette-support-floor'),
+      marks: scene.children.find(node => node.name === 'maquette-corner-marks'),
+      shadow: scene.children.find(node => node.name === 'maquette-contact-shadow'),
+      floor: scene.children.find(node => /support-floor/.test(node.name)),
       points: scene.children.find(node => node.isPoints) };
   }
   return { T, holo, build, captures, materials, tracked, allocations, targets, draws, context: c };
@@ -130,7 +130,6 @@ for (const slab of first.slabs) {
   assert.ok(slab.position.y + slab.geometry.boundingBox.max.y < 0, 'all strata stay below terrain');
 }
 assert.equal(first.target.material.uniforms.uFlashCol.value.getHexString(), '1677ff', 'pulse stays exact neon blue');
-const edgeShader = first.edge.material.fragmentShader;
 const lid = first.slabs[0].geometry, lidNormals = lid.attributes.normal;
 assert.ok(Array.from(lid.index.array).every(index => lidNormals.getY(index) < 0.9),
   'terrain is the only upper lid: nearly coplanar box faces cannot cause ground stripes');
@@ -156,16 +155,8 @@ for (let i = 0; i < first.points.geometry.attributes.position.count; i++) {
   const p = first.points.geometry.attributes.position;
   assert.ok(Math.abs(p.getX(i)) <= 450 && Math.abs(p.getZ(i)) <= 120, 'traffic uses only prepared finite road segments');
 }
-const old = h.build('ym-tarny', false);
-checkHeights(h, old, 1);
-assert.equal(old.slabs.length, 0);
-assert.equal(old.marks, undefined); assert.equal(old.shadow, undefined);
-assert.equal(old.floor, undefined, 'ordinary maps receive no support surface');
-assert.equal(old.ground.material.transparent, true);
-assert.equal(old.ground.geometry.parameters.width, 2 * old.prepared.far);
-assert.ok(old.target.material.fragmentShader.includes('0.18 + 0.82 * lam'), 'original matte shader is unchanged');
-assert.notEqual(old.target.material, first.target.material, 'original pool is separate from maquette pool');
-assert.equal(old.edge.material.fragmentShader, edgeShader, 'perimeter shader is unchanged across styles');
+// каждая карта — макет: квартал без плиты отрисовка не строит
+assert.throws(() => h.build('ym-tarny', false), /needs a maquette/, 'a district without a maquette is rejected');
 const again = h.build('ozon-sofyino');
 checkHeights(h, again, 5);
 assert.equal(again.marks.material, first.marks.material, 'revisit reuses one persistent mark material');
@@ -173,10 +164,10 @@ assert.equal(again.shadow.material, first.shadow.material, 'revisit reuses one p
 assert.equal(again.floor, undefined, 'other Sofyino tenant also has no rejected support floor');
 assert.equal(again.target.material.fragmentShader, first.target.material.fragmentShader);
 const peak = h.materials.length;
-for (let i = 0; i < 3; i++) { h.build('ym-tarny', false); assert.equal(h.build('ym-sofyino').floor, undefined, 'support floor cannot return after scene rebuild'); }
+for (let i = 0; i < 3; i++) { h.build('ym-tarny'); assert.equal(h.build('ym-sofyino').floor, undefined, 'support floor cannot return after scene rebuild'); }
 assert.equal(h.materials.length, peak, 'repeated switches reuse bounded material pools');
-// макет задаёт clay-map.js для каждой карты: его данные делают макетом любой объект, не только Софьино
-const other = h.build('ym-tarny', true);
+// макет задаёт clay-map.js для каждой карты: любой объект строится тем же макетом, что и Софьино
+const other = h.build('ym-tarny');
 checkHeights(h, other, 5);
 assert.equal(other.slabs.length, 3, 'maquette metadata gives any object its layered plate');
 assert.ok(other.marks && other.shadow, 'any maquette has corner marks and a contact shadow');
@@ -223,10 +214,7 @@ async function checkPreparation() {
   assert.ok(Math.abs(firstShadowPoint[0] - (256 + (100 + 15 * 0.55) * 512 / 1200)) < 1e-8,
     'baked warehouse shadow uses the same rendered height');
   assert.equal(JSON.stringify(data), snapshot, 'worker preparation never changes source heights or footprints');
-  const plain = await c.AS.prepareClay(data, { frame: [600, 600] });
-  const plainY = Array.from(plain.buildings.host.position).filter((_, i) => i % 3 === 1);
-  assert.ok(Math.abs(Math.max(...plainY) - 8.1) < 1e-4, 'ordinary background geometry retains original height');
-  assert.equal(plain.pinHeight, 3);
+  await assert.rejects(c.AS.prepareClay(data, { frame: [600, 600] }), /needs a maquette/, 'preparation without a maquette is rejected');
   // макет задаёт clay-map.js для каждой карты: с его данными подготовка масштабирует любой объект
   data.selectedWarehouse = 'ym-tarny'; data.b[1].warehouseId = 'ym-tarny';
   const other = await c.AS.prepareClay(data, config);
@@ -235,5 +223,5 @@ async function checkPreparation() {
   worker.holo.dispose();
 }
 checkPreparation().then(() => {
-  console.log('PASS no rejected support floor, physical marks/contact, unchanged post graph, glow exclusion, scaled bodies/perimeter/brands/rays, immutable sources, ordinary reset, resource reuse/disposal and reduced motion');
+  console.log('PASS no rejected support floor, physical marks/contact, unchanged post graph, glow exclusion, scaled bodies/perimeter/brands/rays, immutable sources, rejection without a maquette, resource reuse/disposal and reduced motion');
 }).catch(error => { console.error(error); process.exitCode = 1; });

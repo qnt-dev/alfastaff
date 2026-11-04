@@ -78,7 +78,7 @@
       api.render=function(now,scene,camera){
         var result=render.apply(this,arguments);
         if(!cv.closest('[data-hero-geo]'))return result;
-        if(scene!==lastScene||!ground||ground.parent!==scene){ground=scene.getObjectByName('sofyino-maquette-ground');lastScene=scene;}
+        if(scene!==lastScene||!ground||ground.parent!==scene){ground=scene.getObjectByName('maquette-ground');lastScene=scene;}
         if(!ground){cv.calloutCorners=null;return result;}
         var bounds=cv.getBoundingClientRect(),p=ground.geometry.parameters,n=0;
         [-1,1].forEach(function(x){[-1,1].forEach(function(y){
