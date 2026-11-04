@@ -125,18 +125,27 @@ SOFYINO_RECORDS = {
 }
 
 
-def roof_metadata(key):
+def roof_assets(marks):
+    """Roof marks of tools/build_roof_branding.py. roofAsset/roofAssetCompact stay the name-with-city marks."""
+    full = next(mark for mark in marks if mark['city'] and not mark['stack'])
+    stack = next((mark for mark in marks if mark['city'] and mark['stack']), full)
+    return {'roofAsset': full['file'], 'roofAssetCompact': stack['file'],
+            'roofAspect': full['aspect'], 'roofCompactAspect': stack['aspect'], 'roofMarks': marks}
+
+
+def roof_metadata(key, marks=True):
     brand, location = ROOF_LABELS[key]
     source = 'market-logo.svg' if key.startswith('ym-') or key == 'returns-domodedovo' else ('ozon-logo.svg' if key == 'ozon-sofyino' else None)
-    result = {'roofAsset': key + '.svg', 'roofAssetCompact': key + '-compact.svg',
-              'roofAspect': 1024 / 326, 'roofCompactAspect': 1024 / 768,
-              'roofBrand': brand, 'roofLocation': location,
+    result = {'roofBrand': brand, 'roofLocation': location,
               'roofIdentityKind': 'published-logo' if source else 'typographic-identity'}
     if source:
         result['roofLogoSource'] = 'assets/img/warehouse-roof/sources/' + source
         result['roofIdentityNote'] = 'Published vector logo with outlined location. Provenance is retained in sources/provenance.txt.'
     else:
         result['roofIdentityNote'] = 'Outlined company name and location; this is typography, not a reproduced company logo.'
+    if marks:   # SVG марок пишет tools/build_roof_branding.py
+        import build_roof_branding
+        result.update(roof_assets(build_roof_branding.roof_marks(key)))
     return result
 
 

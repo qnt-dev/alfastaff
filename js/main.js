@@ -591,6 +591,7 @@
     markHeroIndex(0);
   }
 
+  AS.heroSphere = heroSphereApi;   // связка сферы и карты (js/hero-tie.js): точка объекта на сфере
   // Ссылка задаёт первый объект. Затем действует обычный автопоказ;
   // только пользовательская кнопка может поставить его на постоянную паузу.
   var initialHeroId = (location.search.match(/[?&]clayid=([\w-]+)/) || [])[1];
@@ -617,7 +618,7 @@
       if (content) content.style.paddingLeft = content.style.paddingRight = '';
       hero.style.gridTemplateColumns = ''; sheet.style.background = '';
       sph.style.width = sph.style.left = sph.style.top = '';
-      if (heroIndex) { heroIndex.hidden = true; heroIndex.style.left = heroIndex.style.right = heroIndex.style.top = heroIndex.style.width = ''; }
+      if (heroIndex) { heroIndex.hidden = true; heroIndex.style.left = heroIndex.style.right = heroIndex.style.top = heroIndex.style.width = ''; heroIndex.style.removeProperty('--hero-geo-head-shift'); }
       heroClip = null;
     }
     function done() { if (heroSphereApi && heroSphereApi.updateClip) heroSphereApi.updateClip(); }
@@ -713,6 +714,12 @@
         var ph = heroIndex.offsetHeight, pTop = cy - ph / 2, pLim = window.innerHeight - 90 * k - ph - window.scrollY;
         if (pTop > pLim) pTop = Math.max(pLim, S.top + 24 * k);
         heroIndex.style.top = Math.round(pTop - G.top) + 'px';
+        // Keep the controls beside the hero title. The panel reserves their
+        // painted position above full-height city maps; the maquette stays put.
+        if (heroGeo) {
+          heroIndex.style.setProperty('--hero-geo-head-shift', Math.max(0, Math.round(Math.max(cy - R, tl.top) - pTop)) + 'px');
+          heroGeo.resize();
+        }
       }
     }
     heroClip = { x0: cx - R - G.left, x1: mode === 'list' ? listLeft - G.left - 18 * k : G.width };

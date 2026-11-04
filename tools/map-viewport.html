@@ -11,8 +11,9 @@ body{margin:0;background:#121212;color:white;font:14px Arial}nav{padding:10px;di
 <script>
 (function(){
   var frame=document.querySelector('iframe'),stage=document.getElementById('stage'),choice=document.getElementById('view'),status=document.getElementById('status');
+  var requested=new URLSearchParams(location.search).get('clayid'),objectId=requested&&/^[\w-]+$/.test(requested)?requested:null;
   function size(){var desktop=choice.value==='desktop',width=desktop?1920:375,height=desktop?1080:740,scale=Math.min(1,(document.documentElement.clientWidth-20)/width);frame.style.width=width+'px';frame.style.height=height+'px';frame.style.transform='scale('+scale+')';stage.style.height=(height*scale)+'px';}
-  function show(){status.textContent='Загрузка…';size();frame.src=choice.value==='desktop'?'../?clayid=ym-sofyino':'map-preview.html?clayid=major';}
+  function show(){status.textContent='Загрузка…';size();frame.src=choice.value==='desktop'?'../?clayid='+encodeURIComponent(objectId||'ym-sofyino'):'map-preview.html?clayid='+encodeURIComponent(objectId||'major');}
   choice.addEventListener('change',show);window.addEventListener('resize',size);frame.addEventListener('load',function(){status.textContent='Готово';});show();
 })();
 </script>

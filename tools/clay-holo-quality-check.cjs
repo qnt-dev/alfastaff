@@ -43,6 +43,10 @@ function harness(options = {}) {
   const data = { size: 120, far: 300, fit: 110, mode: 'walk', green: [], roads: [],
     selectedWarehouse: 'fixture', warehouses: { fixture: { company: 'Fixture', location: 'Fixture City', roofAsset: 'fixture.svg', aspect: 4 } },
     b: [{ wh: true, warehouseId: 'fixture', h: 12, p: [[-40,-20],[40,-20],[40,20],[-40,20]] }], route: [[-80,0],[0,0]], pin: [0,0] };
+  if (options.maquetteFixture) {
+    data.selectedWarehouse = 'ym-sofyino'; data.warehouses['ym-sofyino'] = data.warehouses.fixture;
+    data.b[0].warehouseId = 'ym-sofyino';
+  }
   if (options.backgrounds) data.b.push(
     { h: 8, p: [[-20,-10],[-10,-10],[-10,0],[-20,0]] },
     { host: true, h: 7, p: [[50,-10],[60,-10],[60,0],[50,0]] });
@@ -94,28 +98,124 @@ async function run() {
       h.map.render(100);
     }
     assert.equal(h.renders.filter(value => typeof value === 'number').length, 22);
-    assert.deepEqual(h.requests, ids.map(id => 'data/clay/' + id + '.json?v=20261029-perf1'));
-    assert.ok(h.workers.every(worker => worker.url.endsWith('clay-worker.js?v=20261029-perf1')));
+    assert.deepEqual(h.requests, ids.map(id => 'data/clay/' + id + '.json?v=20261103-marks2'));
+    assert.ok(h.workers.every(worker => worker.url.endsWith('clay-worker.js?v=20261103-tie-all1')));
     assert.ok(h.messages.every(message => !message.config.theme && !message.config.frameHex));
   });
-  await check('preparation emits a transparent road mask without legacy shadows or route meshes', async () => {
-    const h = harness(); await h.map.load('ym-sofyino');
+  await check('preparation emits a packed maquette mask without route meshes', async () => {
+    const h = harness(); await h.map.load('fm-chekhov');
     const p = await h.ctx.AS.prepareClay(h.data, h.messages[0].config);
     assert.equal(p.routes, undefined); assert.equal(p.buildings.wh, undefined);
-    assert.ok(p.hostAt); assert.equal(p.pinAt[0], 0); assert.equal(p.pinAt[1], 12); assert.ok(Math.abs(p.pinAt[2]) < 1e-9);
-    assert.ok(h.canvases.every(dimensions => dimensions[0] === 2048 && dimensions[1] === 2048));
-    assert.ok(h.paints.some(paint => paint.operation === 'clearRect'));
-    assert.ok(!h.paints.some(paint => ['fill', 'fillRect', 'drawImage'].includes(paint.operation)));
+    assert.ok(p.maquette, 'every object map is a maquette');
+    assert.ok(p.hostAt); assert.equal(p.pinAt[0], 0); assert.ok(p.pinAt[1] >= 15, 'warehouse is at least 15 m tall'); assert.ok(Math.abs(p.pinAt[2]) < 1e-9);
+    assert.ok(h.canvases.some(dimensions => dimensions[0] === 2048 && dimensions[1] === 2048));
+    assert.ok(h.paints.some(paint => paint.operation === 'drawImage'), 'static contact mask is baked in the worker');
   });
-  await check('default camera matches worker visibility camera at 51 degrees', async () => {
-    const h = harness(); await h.map.load('ym-sofyino'); h.map.render(0);
+  await check('default camera matches worker visibility camera at 48 degrees', async () => {
+    const h = harness(); await h.map.load('fm-chekhov'); h.map.render(0);
     const a = h.cameras[0], b = h.cameras[1];
     assert.ok(a.position.angleTo(b.position) < 1e-7);
     const tilt = Math.acos(b.position.y / b.position.length()) * 180 / Math.PI;
-    assert.ok(Math.abs(tilt - 51) < 1e-7);
+    assert.ok(Math.abs(tilt - 48) < 1e-7);
+  });
+  await check('every object uses the finite maquette and matching worker/live camera', async () => {
+    const h = harness();
+    for (const id of Array.from(h.ctx.AS.CLAY_IDS)) {
+      await h.map.load(id); h.map.render(0);
+      const config = h.messages.at(-1).config;
+      assert.ok(config.maquette, id);
+      assert.equal(config.camera.tilt, 48, id);
+      assert.equal(config.camera.yaw, -0.55, id);
+      const workerCamera = h.cameras.at(-2), liveCamera = h.cameras.at(-1);
+      assert.ok(workerCamera.position.distanceTo(liveCamera.position) < 1e-5, id);
+    }
+  });
+  await check('maquette crops buildings and traffic without mutating source district', async () => {
+    const h = harness({ maquetteFixture: true });
+    h.data.roads = [{w: 8, p: [[-1000, 0], [1000, 0]]}, {w: 8, p: [[700, -100], [700, 100]]}];
+    h.data.b.push({h: 8, p: [[600, 0], [610, 0], [610, 10], [600, 10]]});
+    const source = JSON.stringify(h.data);
+    await h.map.load('ym-sofyino');
+    const prepared = await h.ctx.AS.prepareClay(h.data, h.messages[0].config);
+    assert.equal(JSON.stringify(h.data), source);
+    assert.equal(prepared.maquette.halfX, 550); assert.equal(prepared.maquette.halfZ, 520);
+    assert.equal(prepared.maquetteRoads.length, 1, 'fully off-base roads are excluded');
+    assert.deepEqual(Array.from(prepared.maquetteRoads[0].p, point => Array.from(point)), [[-546, 0], [546, 0]]);
+    assert.equal(Object.keys(prepared.buildings).length, 0, 'off-base background buildings cannot float outside');
+    assert.ok(h.paints.some(paint => paint.operation === 'drawImage'), 'static contact mask is baked in the worker');
+  });
+  await check('Sofyino warehouses occupy the portrait frame instead of becoming a miniature', async () => {
+    for (const id of ['ym-sofyino', 'ozon-sofyino']) {
+      const h = harness({ reduce: true });
+      Object.assign(h.data, JSON.parse(fs.readFileSync(path.join(base, 'data/clay', id + '.json'), 'utf8')));
+      await h.map.load(id); h.map.render(0);
+      const cam = h.cameras.at(-1), xs = [], ys = [], width = 360, height = 500;
+      const bleed = h.map.bleed(width, height), bx = bleed.x, by = bleed.t;
+      for (const building of h.data.b.filter(b => b.wh)) for (const point of building.p) {
+        const p = new h.ctx.THREE.Vector3(point[0], Math.max(3, building.h) * 5, -point[1]).project(cam);
+        xs.push((p.x + 1) / 2 * (width + 2 * bx) - bx);
+        ys.push((1 - p.y) / 2 * (height + 2 * by) - by);
+      }
+      const span = Math.max(...xs) - Math.min(...xs);
+      assert.ok(span >= width * 0.5, id + ': warehouse roofs must use at least half the frame width; actual ' + (span / width).toFixed(2));
+      assert.ok(Math.min(...xs) > 7 && Math.max(...xs) < width - 7, 'both company perimeters remain inside the frame');
+      assert.ok(Math.min(...ys) > 7 && Math.max(...ys) < height - 26, 'both warehouse roofs remain vertically visible');
+      // Finder corners are decorative: the real buffer must contain the full
+      // base, including its widened lower strata, throughout pointer movement.
+      for (const pointer of [[0,0], [-1,-1], [-1,1], [1,-1], [1,1]]) {
+        h.map.pointer(...pointer); h.map.render(100);
+        for (const x of [-554.5, 554.5]) for (const z of [-524.5, 524.5]) for (const y of [-32,0]) {
+          const point = new h.ctx.THREE.Vector3(x,y,z).project(cam);
+          assert.ok(Math.abs(point.x) < 0.99 && Math.abs(point.y) < 0.99, id + ': full slab stays inside the expanded rendering buffer');
+        }
+      }
+    }
   });
   await check('worker failure disables the logical object and resolves null', async () => {
     const h = harness({ failWorker: true }); assert.equal(await h.map.load('ym-sofyino'), null); assert.equal(h.map.has('ym-sofyino'), false);
+  });
+  await check('complete Sofyino slab respects page/sphere space throughout pointer tilt', async () => {
+    for (const limit of [1.1, 1.3]) {
+      const h = harness({ reduce: true });
+      Object.assign(h.data, JSON.parse(fs.readFileSync(path.join(base, 'data/clay/ym-sofyino.json'), 'utf8')));
+      h.map.resize(360, 500, { maquetteHorizontalLimit: limit });
+      await h.map.load('ym-sofyino');
+      const cam = h.cameras.at(-1), bleed = h.map.bleed(360, 500);
+      for (const pointer of [[0,0], [-1,-1], [-1,1], [1,-1], [1,1]]) {
+        h.map.pointer(...pointer); h.map.render(100);
+        for (const x of [-554.5,554.5]) for (const z of [-524.5,524.5]) for (const y of [-32,50]) {
+          const point = new h.ctx.THREE.Vector3(x,y,z).project(cam);
+          const logicalX = (point.x + 1) / 2 * (360 + 2 * bleed.x) - bleed.x;
+          assert.ok(Math.abs(logicalX / 180 - 1) <= limit + 1e-5, 'full volume stays clear of page edge and sphere');
+        }
+      }
+    }
+  });
+  await check('Sofyino comparison changes only base yaw at an identical physical scale', async () => {
+    for (const id of ['ym-sofyino', 'ozon-sofyino']) {
+      const views = ['current', 'level'].map(view => harness({ reduce: true, mapOptions: { maquetteView: view } }));
+      for (const h of views) {
+        Object.assign(h.data, JSON.parse(fs.readFileSync(path.join(base, 'data/clay', id + '.json'), 'utf8')));
+        h.map.resize(496, 413, { maquetteHorizontalLimit: 0.94 });
+        await h.map.load(id); h.map.render(100);
+        const bounds = h.map.points().plate;
+        assert.ok(bounds && bounds.length === 4 && Array.from(bounds).every(Number.isFinite), 'projected full-base bounds are exposed to the finder');
+        assert.ok(bounds[0] >= 12 && bounds[2] <= 484 && bounds[1] >= 12 && bounds[3] <= 401, 'full base and close corners fit the review area: '+JSON.stringify(bounds));
+      }
+      const [a, b] = views.map(h => h.cameras.at(-1));
+      assert.ok(Math.abs(a.position.length() - b.position.length()) < 1e-7, 'camera distance remains equal');
+      assert.equal(a.fov, b.fov); assert.equal(a.aspect, b.aspect);
+      const [ca, cb] = views.map(h => h.messages.at(-1).config.camera);
+      assert.equal(ca.fit, cb.fit); assert.equal(ca.tilt, cb.tilt);
+      assert.equal(ca.yaw, -0.55); assert.equal(cb.yaw, 0);
+      const T = views[1].ctx.THREE;
+      const left = new T.Vector3(-554.5,-32,524.5).project(b), right = new T.Vector3(554.5,-32,524.5).project(b);
+      assert.ok(Math.abs(left.y-right.y) < 1e-9, 'level view aligns the base edge, not an individual roof');
+    }
+    const other = harness({ mapOptions: { maquetteView: 'level' } });
+    await other.map.load('fm-chekhov'); other.map.render(0);
+    assert.equal(other.messages.at(-1).config.camera.yaw, 0, 'review option applies to every maquette');
+    assert.ok(other.map.points().plate, 'every maquette exposes its plate bounds');
   });
   await check('build failure resolves null and enables fallback', async () => {
     const h = harness({ failBuild: true }); assert.equal(await h.map.load('ym-sofyino'), null); assert.equal(h.map.has('ym-sofyino'), false);
@@ -124,7 +224,7 @@ async function run() {
     for (const theme of ['light', 'dark', 'holo']) {
       const h = harness({ mapOptions: { theme } }); await h.map.load('ym-sofyino'); h.map.render(0);
       assert.deepEqual(h.renders, [0]);
-      assert.equal(h.requests[0], 'data/clay/ym-sofyino.json?v=20261029-perf1');
+      assert.equal(h.requests[0], 'data/clay/ym-sofyino.json?v=20261103-marks2');
     }
   });
   await check('missing city renderer exposes the regional fallback', async () => {
@@ -144,11 +244,13 @@ async function run() {
     assert.equal(h.requests.length, 4, 'raw data is reused when prepared resources were evicted');
   });
   await check('warm A–B–A reuses uploaded road texture and background buffers', async () => {
-    const h = harness({ backgrounds: true });
+    const h = harness({ backgrounds: true, maquetteFixture: true });
     assert.ok(await h.map.load('ym-sofyino'));
     const first = h.builds[0], textureVersion = first.ground.version, sourceVersion = first.ground.source.version;
     assert.ok(textureVersion > 0);
     assert.ok(await h.map.load('fm-chekhov')); assert.ok(await h.map.load('ym-sofyino'));
+    assert.equal(first.ground.colorSpace, h.ctx.THREE.NoColorSpace, 'packed maquette masks are linear data');
+    assert.equal(h.builds[1].ground.colorSpace, h.ctx.THREE.NoColorSpace, 'every map uses the packed linear mask');
     const revisit = h.builds[2];
     assert.equal(revisit.ground, first.ground); assert.equal(revisit.ground.version, textureVersion); assert.equal(revisit.ground.source.version, sourceVersion);
     for (const name of ['block', 'host']) {
@@ -307,7 +409,8 @@ async function run() {
   });
   await check('identical resize calls reuse canvas and post buffers', async () => {
     const h = harness(); await h.map.load('ym-sofyino'); h.map.render(0);
-    assert.deepEqual(h.cityResizes, [[660, 840]], 'a newly constructed city initializes its1x1 post targets');
+    const bleed = h.map.bleed(360, 500);
+    assert.deepEqual(h.cityResizes, [[Math.round((360 + 2 * bleed.x) * 1.5), Math.round((500 + bleed.t + bleed.b) * 1.5)]], 'a newly constructed city initializes its1x1 post targets');
     const camera = h.cameras[h.cameras.length - 1], updateProjection = camera.updateProjectionMatrix;
     let projectionChanges = 0;
     camera.updateProjectionMatrix = function () { projectionChanges++; return updateProjection.apply(this, arguments); };

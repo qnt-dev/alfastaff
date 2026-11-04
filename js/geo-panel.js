@@ -50,6 +50,8 @@
       RO.forEach(function (x) { var d = km(c, x.geo); rad = Math.max(rad, Math.hypot(d[0], d[1]) * 1.18); });
       return { lat: c[0], lon: c[1], rad: rad };
     }
+    // 3D-карта — макет без рамки; рамка с уголками остаётся только у плоской карты (нет данных квартала или WebGL)
+    function maquetteAt(i) { return hasClay(i); }
     function resize() {
       clearWarehouse();
       var css = getComputedStyle(document.documentElement);
@@ -59,19 +61,36 @@
       W = Math.max(200, Math.round(parseFloat(getComputedStyle(root).width) || cv.getBoundingClientRect().width || 300));
       // схемы регионов сверху больше нет: кадр квартала занимает всю панель под заголовком (высота панели прежняя);
       // GAP — запас под заголовком для домов, выступающих за верх кадра
-      Hm = 0; GAP = Math.round(W * 0.1); H = Math.round(W * 1.55); FH = H - GAP;
+      var displayI = clayMix > 0 && clayOnI >= 0 ? clayOnI : cur;
+      Hm = 0; GAP = Math.round(W * 0.1); H = Math.round(W * 1.55);
+      // The open maquette already has air above its base. Full-height city maps
+      // reserve the lowered controls row so roofs never run beneath the buttons.
+      var head = root.querySelector('.hero-geo__head');
+      if (head && !maquetteAt(displayI)) GAP = Math.max(GAP, Math.round(parseFloat(getComputedStyle(head).top) || 0));
+      FH = H - GAP;
       var d = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2);
       cv.style.height = H + 'px';
       cv.width = Math.round(W * d); cv.height = Math.round(H * d);
       ctx.setTransform(d, 0, 0, d, 0, 0);
       if (clayEl) {   // слой 3D-карты: кадр нижней карты + поля, в которые выступают здания с края квартала
-        var bl = clay ? clay.bleed(W, FH) : { x: 0, t: 0, b: 0 };
+        var unframed = maquetteAt(displayI), bl = clay ? clay.bleed(W, FH, O[displayI] && O[displayI].id) : { x: 0, t: 0, b: 0 };
         clayEl.style.left = (cv.offsetLeft - bl.x) + 'px'; clayEl.style.top = (cv.offsetTop + Hm + GAP - bl.t) + 'px';
         clayEl.style.width = (W + 2 * bl.x) + 'px'; clayEl.style.height = (FH + bl.t + bl.b) + 'px';
-        if (clay) { clay.resize(W, FH); clayEl.firstChild.style.transformOrigin = (bl.x + W / 2) + 'px ' + (bl.t + FH / 2) + 'px'; }
+        if (clay) {
+          var layout, stage = root.closest && root.closest('#hero-stage'), sphere = stage && stage.querySelector('[data-sphere="hero"]');
+          if (sphere && unframed) {
+            var box = root.getBoundingClientRect(), edge = sphere.getBoundingClientRect(), center = box.left + W / 2;
+            var space = Math.min(center - edge.right - 12 * K, document.documentElement.clientWidth - 12 * K - center);
+            layout = { maquetteHorizontalLimit: Math.max(0.9, space * 2 / W) };
+          }
+          clay.resize(W, FH, layout); clayEl.firstChild.style.transformOrigin = (bl.x + W / 2) + 'px ' + (bl.t + FH / 2) + 'px';
+        }
         // Квартал чуть не доходит до уголков видоискателя.
         var ins = Math.round(7 * K), insB = Math.round(26 * K);
-        clayEl.style.clipPath = 'inset(' + (bl.t + ins) + 'px ' + (bl.x + ins) + 'px ' + (bl.b + insB) + 'px ' + (bl.x + ins) + 'px)';
+        clayEl.style.clipPath = unframed ? 'none' : 'inset(' + (bl.t + ins) + 'px ' + (bl.x + ins) + 'px ' + (bl.b + insB) + 'px ' + (bl.x + ins) + 'px)';
+        // Visual overscan must not intercept the neighbouring sphere's drag.
+        // Both selected roofs stay within the existing interactive canvas.
+        clayEl.style.pointerEvents = 'none';
       }
     }
     function presented() {
@@ -101,6 +120,7 @@
       cv.setAttribute('aria-label', 'Карта: ' + o.short + ', ' + o.region + (o.route ? ', по трассе ' + (NAMES[o.route] || o.route) : ''));
       target = regionView(o);
       clayData = null; clayFor = -1; clayWant = hasClay(i) ? i : -1;
+      resize();
       // тот же регион — карта остаётся, меняется только подсветка; другой — карта гаснет и проявляется на новом месте
       // до первого кадра (стартовый объект уточняет сфера) — без перехода; у объекта с 3D плоская карта не мелькает
       if (!view || reduce || !started) { view = copy(target); shown = i; flatA = hasClay(i) ? 0 : 1; }
@@ -111,15 +131,17 @@
     function hasClay(i) { return !!(clay && O[i] && !failedClay.has(O[i].id) && clay.has(O[i].id)); }
     function clayLoad(i) {
       clearWarehouse();
+      resize();
       clay.load(O[i].id).then(function (dd) {
         if (cur !== i) return;
-        if (!dd) { clearWarehouse(); failedClay.add(O[i].id); clayData = null; clayFor = -1; flatA = 1; return; }
+        if (!dd) { clearWarehouse(); failedClay.add(O[i].id); clayData = null; clayFor = -1; flatA = 1; resize(); return; }
         clayData = dd; clayFor = i; clayOnI = i;
+        resize();
         cv.setAttribute('aria-label', 'Карта квартала: ' + O[i].short + ', ' + O[i].region + '. Наведите на склад, чтобы увидеть название.');
       }).catch(function () {
         if (cur !== i) return;
         clearWarehouse();
-        failedClay.add(O[i].id); clayData = null; clayFor = -1; flatA = 1;
+        failedClay.add(O[i].id); clayData = null; clayFor = -1; flatA = 1; resize();
       });
     }
     // плашки подписей без наложений
@@ -321,6 +343,7 @@
       ctx.globalAlpha = 1;
       // Выноска появляется только над выбранным складом после наведения или касания.
       var cp = ce > .02 && clay && clayOnI >= 0 ? clay.points() : null;
+      root._tieWh = cp ? [fx + cp.wh[0], fy + cp.wh[1]] : null;   // связка со сферой (js/hero-tie.js): склад в px холста
       if (cp) {
         ctx.save(); ctx.globalAlpha = ce;
         var cb = [fx + 10 * K, fy + 10 * K, fx + fw - 10 * K, fy + fh - 10 * K];
@@ -328,10 +351,13 @@
         ctx.restore();
       }
       // уголки видоискателя — общие для плоской карты и 3D-квартала
+      // Sofyino carries its four subtle marks directly on the 3D base.
+      if (!(cp && maquetteAt(clayOnI)) && !maquetteAt(cur)) {
       var c = 16 * K; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4;
       [[fx, fy, 1, 1], [fx + fw, fy, -1, 1], [fx, fy + fh, 1, -1], [fx + fw, fy + fh, -1, -1]].forEach(function (k) {
         ctx.beginPath(); ctx.moveTo(k[0] + k[2] * .7, k[1] + k[3] * c); ctx.lineTo(k[0] + k[2] * .7, k[1] + k[3] * .7); ctx.lineTo(k[0] + k[2] * c, k[1] + k[3] * .7); ctx.stroke();
       });
+      }
       // Подпись радиуса нужна только региональной карте.
       ctx.font = '600 ' + (8.5 * K).toFixed(1) + 'px ' + FM; ctx.textAlign = 'left';
       if (flatA > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (.4 * fade * flatA).toFixed(3) + ')'; ctx.fillText('РАДИУС ' + Math.round(view.rad) + ' КМ', fx + 10 * K, fy + fh - 9 * K); }
@@ -348,25 +374,29 @@
       if (!clay || !clay.isReady || !clay.isReady() || !clay.pickWarehouse || clayFor !== cur || shown !== cur || clayMix < .95) return false;
       var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height - Hm - GAP;
       // Hidden geometry outside the clipped frame must not become a target.
-      if (x < 7 * K || x > W - 7 * K || y < 7 * K || y > FH - 26 * K) return false;
+      if (!maquetteAt(cur) && (x < 7 * K || x > W - 7 * K || y < 7 * K || y > FH - 26 * K)) return false;
       return clay.pickWarehouse(e.clientX, e.clientY);
     }
-    cv.addEventListener('pointermove', function (e) {
+    function withinMap(target) { return target === cv || !!(clayEl && (target === clayEl || (clayEl.contains && clayEl.contains(target)))); }
+    function bindWarehousePointer(surface) {
+      surface.addEventListener('pointermove', function (e) {
       if (e.pointerType !== 'touch') setWarehouse(!e.buttons && warehousePick(e));
       else if (warehouseTouch && Math.hypot(e.clientX - warehouseTouch.x, e.clientY - warehouseTouch.y) > 8) { warehouseTouch.moved = true; setWarehouse(false); }
-      cv.style.cursor = pick(e) ? 'pointer' : '';
-      if (clay) { var r = cv.getBoundingClientRect(), y = e.clientY - r.top - Hm - GAP; if (y >= 0 && y <= FH) clay.pointer((e.clientX - r.left) / W * 2 - 1, y / FH * 2 - 1); }
+      surface.style.cursor = pick(e) ? 'pointer' : '';
+      if (clay) { var r = cv.getBoundingClientRect(), y = e.clientY - r.top - Hm - GAP; if (maquetteAt(cur) || (y >= 0 && y <= FH)) clay.pointer((e.clientX - r.left) / W * 2 - 1, y / FH * 2 - 1); }
     });
-    cv.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') clearWarehouse(); if (clay) clay.pointer(0, 0); });
-    cv.addEventListener('pointercancel', clearWarehouse);
-    cv.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') warehouseTouch = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-    cv.addEventListener('pointerup', function (e) {
+    surface.addEventListener('pointerleave', function (e) { if (withinMap(e.relatedTarget)) return; if (e.pointerType !== 'touch') clearWarehouse(); if (clay) clay.pointer(0, 0); });
+    surface.addEventListener('pointercancel', clearWarehouse);
+    surface.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') warehouseTouch = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+    surface.addEventListener('pointerup', function (e) {
       var tap = warehouseTouch; warehouseTouch = null;
       if (e.pointerType !== 'touch' || !tap || tap.id !== e.pointerId) return;
       if (tap.moved || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) { setWarehouse(false); return; }
       setWarehouse(warehousePick(e) ? !warehouseShown : false);
     });
-    if (document.addEventListener) document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && e.target !== cv) clearWarehouse(); });
+    }
+    bindWarehousePointer(cv);
+    if (document.addEventListener) document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' && !withinMap(e.target)) clearWarehouse(); });
     cv.addEventListener('click', function (e) {
       var h = pick(e); if (!h || !opts.onPick) return;
       if (h.i != null) opts.onPick(h.i);

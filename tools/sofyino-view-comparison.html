@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>Софьино — сравнение ракурсов</title>
+<style>
+@font-face{font-family:ReviewMono;src:url('assets/fonts/IBMPlexMono-400-latin.woff2') format('woff2');font-weight:400;unicode-range:U+0000-024F;font-display:swap}
+@font-face{font-family:ReviewMono;src:url('assets/fonts/IBMPlexMono-400-cyrillic.woff2') format('woff2');font-weight:400;unicode-range:U+0400-052F;font-display:swap}
+:root{color-scheme:dark;--bg:#121212;--panel:#191919;--line:#333;--muted:#a8a8a8;--red:#c41718;--blue:#b6efff}
+*{box-sizing:border-box}
+html{background:var(--bg);color:#fff;font:15px/1.5 Arial,sans-serif}
+body{margin:0;min-width:320px}
+main{max-width:1120px;margin:0 auto;padding:30px 24px 40px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px}
+h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.15;letter-spacing:-.035em}
+.intro{margin:9px 0 0;color:#c4c4c4;font-size:14px}
+a{color:#f0a1a5;text-decoration:none;white-space:nowrap}
+a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.toolbar-label{font:400 11px/1.4 ReviewMono,monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.choices{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:9px;background:#171717}
+.choices button{min-height:38px;padding:7px 13px;border:0;border-radius:6px;background:transparent;color:#d0d0d0;font:600 13px/1.2 Arial,sans-serif;cursor:pointer}
+.choices button[aria-pressed="true"]{background:var(--red);color:#fff}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.comparison:focus-visible{outline:1px solid var(--blue);outline-offset:5px}
+.card{min-width:0;padding:16px 16px 13px;border-top:1px solid #303030;background:var(--bg)}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+h2{margin:0;font:400 12px/1.4 ReviewMono,monospace;color:#f1f1f1;letter-spacing:.045em;text-transform:uppercase}
+.card-state{font-size:12px;color:var(--muted)}
+.stage{position:relative;width:100%;aspect-ratio:6/5;isolation:isolate}
+.mount{position:absolute;z-index:0;pointer-events:none}
+.mount canvas{display:block;width:100%;height:100%}
+.empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px;color:#999;text-align:center;font-size:13px}
+.empty[hidden]{display:none}
+.caption{display:flex;justify-content:space-between;gap:12px;margin:9px 0 0;color:var(--muted);font-size:12px}
+.caption strong{color:#e8e8e8;font-weight:500}
+.footer{margin:18px 0 0;color:#929292;font-size:12px}
+@media(max-width:680px){
+  main{padding:22px 16px 32px}
+  header{display:block}
+  header>a{display:inline-block;margin-top:12px}
+  .comparison{display:flex;gap:12px;overflow-x:auto;overflow-y:visible;padding:2px 2px 12px;scroll-snap-type:x mandatory;scrollbar-color:#555 transparent}
+  .card{flex:0 0 min(84vw,340px);min-width:280px;scroll-snap-align:start;padding:13px}
+  .toolbar{align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+<main>
+  <header>
+    <div>
+      <h1>Софьино — сравнение ракурсов</h1>
+      <p class="intro">Одинаковый масштаб. Меняется только разворот подложки.</p>
+    </div>
+    <a id="site-link" href="index.html?clayid=ym-sofyino">Открыть выбранный объект на сайте ↗</a>
+  </header>
+
+  <div class="toolbar">
+    <span class="toolbar-label" id="choice-label">Объект</span>
+    <div class="choices" role="group" aria-labelledby="choice-label">
+      <button type="button" data-id="ym-sofyino" aria-pressed="true">Яндекс Маркет</button>
+      <button type="button" data-id="ozon-sofyino" aria-pressed="false">Ozon</button>
+    </div>
+  </div>
+
+  <section class="comparison" aria-label="Сравнение ракурсов квартала" tabindex="0">
+    <article class="card" data-view="current">
+      <div class="card-head"><h2>Нынешний</h2><span class="card-state" role="status">Загрузка…</span></div>
+      <div class="stage" aria-label="Нынешний ракурс Софьино">
+        <div class="mount" aria-hidden="true"></div>
+        <div class="empty" hidden>Карта недоступна</div>
+      </div>
+      <p class="caption">Диагональный разворот подложки</p>
+    </article>
+    <article class="card" data-view="level">
+      <div class="card-head"><h2>Ровнее</h2><span class="card-state" role="status">Загрузка…</span></div>
+      <div class="stage" aria-label="Более ровный ракурс Софьино">
+        <div class="mount" aria-hidden="true"></div>
+        <div class="empty" hidden>Карта недоступна</div>
+      </div>
+      <p class="caption">Передний край подложки горизонтально</p>
+    </article>
+  </section>
+  <p class="footer" id="overall-status" role="status" aria-live="polite">Подготовка двух ракурсов…</p>
+</main>
+
+<script src="assets/vendor/three.min.js"></script>
+<script src="js/clay-holo.js?v=20261101-maquette-clean1"></script>
+<script src="js/clay-map.js?v=20261101-maquette-clean1"></script>
+<script>
+(function(){
+  'use strict';
+  var allowed = { 'ym-sofyino': 'Яндекс Маркет Софьино', 'ozon-sofyino': 'Ozon Софьино' };
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('.choices button'));
+  var overall = document.getElementById('overall-status');
+  var siteLink = document.getElementById('site-link');
+  var selected = 'ym-sofyino', serial = 0, lastFrame = 0, visible = true;
+  var maps = [];
+  var horizontalLimit = 0.94;
+
+  function updateLinks(){
+    var id = encodeURIComponent(selected);
+    siteLink.href = 'index.html?clayid=' + id;
+  }
+  function placeMount(card, api){
+    var stage = card.querySelector('.stage'), mount = card.querySelector('.mount');
+    var w = stage.clientWidth, h = stage.clientHeight, b = api.bleed(w, h, selected);
+    mount.style.left = (-b.x) + 'px';
+    mount.style.top = (-b.t) + 'px';
+    mount.style.width = (w + b.x * 2) + 'px';
+    mount.style.height = (h + b.t + b.b) + 'px';
+    api.resize(w, h, { maquetteHorizontalLimit: horizontalLimit });
+  }
+  function setCardState(card, message, failed){
+    card.querySelector('.card-state').textContent = message;
+    card.querySelector('.empty').hidden = !failed;
+  }
+  function select(id){
+    if (!Object.prototype.hasOwnProperty.call(allowed,id)) return;
+    if(maps.some(function(api){return !api;}))return;
+    selected = id;
+    var token = ++serial;
+    buttons.forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.id===id));});
+    updateLinks();
+    overall.textContent = 'Загрузка ' + allowed[id] + ' в двух ракурсах…';
+    cards.forEach(function(card){card.querySelector('.empty').hidden=true;setCardState(card,'Загрузка…',false);});
+    var loads = maps.map(function(api,index){
+      var card=cards[index];
+      placeMount(card,api);
+      return api.load(id).then(function(result){
+        if(token!==serial)return false;
+        placeMount(card,api);
+        if(!result){setCardState(card,'Недоступно',true);return false;}
+        setCardState(card,'Готово',false);
+        return true;
+      }).catch(function(){
+        if(token===serial)setCardState(card,'Недоступно',true);
+        return false;
+      });
+    });
+    Promise.all(loads).then(function(results){
+      if(token!==serial)return;
+      overall.textContent=results.every(Boolean)?'Оба ракурса готовы. Масштаб и время импульса совпадают.':'Один или оба ракурса недоступны.';
+    });
+  }
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(!visible||document.hidden)return;
+    if(maps.some(function(api){return !api||!api.isReady();}))return;
+    var fps=Math.min.apply(null,maps.map(function(api){return api.quality().fps;}));
+    if(now-lastFrame<1000/fps-2)return;
+    maps.forEach(function(api,index){
+      api.render(now);
+    });
+    lastFrame=now;
+  }
+  buttons.forEach(function(button){button.addEventListener('click',function(){select(button.dataset.id);});});
+  cards.forEach(function(card,index){
+    try { maps[index]=AS.ClayMap(card.querySelector('.mount'),{maquetteView:card.dataset.view}); }
+    catch(error){maps[index]=null;setCardState(card,'Недоступно',true);}
+    if(!maps[index])setCardState(card,'Недоступно',true);
+  });
+  if(maps.some(function(api){return !api;})){
+    overall.textContent='Средство просмотра карты недоступно в этом браузере.';
+    buttons.forEach(function(button){button.disabled=true;});
+  } else {
+    new ResizeObserver(function(){cards.forEach(function(card,i){if(maps[i])placeMount(card,maps[i]);});}).observe(document.querySelector('.comparison'));
+    new IntersectionObserver(function(entries){visible=entries[entries.length-1].isIntersecting;}).observe(document.querySelector('.comparison'));
+    select(selected);
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</html>

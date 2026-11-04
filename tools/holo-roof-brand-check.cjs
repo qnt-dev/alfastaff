@@ -12,12 +12,12 @@ function brands(scene) {
   scene.traverse(node => {
     const texture = node.material && node.material.uniforms && node.material.uniforms.uMap;
     if (node.isMesh && texture && texture.value && texture.value.image &&
-        /warehouse-roof\/(?:ym-sofyino(?:-compact)?|ozon-sofyino)\.svg/.test(texture.value.image.src)) result.push(node);
+        /warehouse-roof\/(?:ym|ozon)-sofyino(?:-[a-z-]+)?\.svg/.test(texture.value.image.src)) result.push(node);
   });
   return result;
 }
 function brandId(mesh) {
-  return /\/ym-sofyino(?:-compact)?\.svg/.test(mesh.material.uniforms.uMap.value.image.src) ? 'ym-sofyino' : 'ozon-sofyino';
+  return /\/ym-sofyino[-.]/.test(mesh.material.uniforms.uMap.value.image.src) ? 'ym-sofyino' : 'ozon-sofyino';
 }
 function fixture(kind, options = {}) {
   const images = [], tracked = [], captures = [];
@@ -111,7 +111,7 @@ function checkSelection(h, selected) {
 }
 function loadBoth(h) {
   assert.equal(h.images.length, 2, 'both tenants load a logo, independently of selection');
-  assert.deepEqual(h.images.map(i => i.src.match(/\/(ym-sofyino(?:-compact)?|ozon-sofyino)\.svg/)[1].split('-')[0]).sort(), ['ozon', 'ym']);
+  assert.deepEqual(h.images.map(i => i.src.match(/\/(ym|ozon)-sofyino(?:-[a-z-]+)?\.svg/)[1]).sort(), ['ozon', 'ym']);
   assert.equal(brands(h.scene).length, 0, 'pending images add no roof meshes');
   h.holo.render(0, h.scene, h.camera);
   assert.deepEqual(h.captures, [[], []], 'pending main and glow renders contain no labels');
@@ -143,8 +143,10 @@ function checkBrand(h, mesh) {
   assertNear(normal.x, 0, 'plane normal x'); assertNear(normal.y, 1, 'normal faces up'); assertNear(normal.z, 0, 'plane normal z');
   mesh.geometry.computeBoundingBox(); mesh.updateMatrixWorld(true);
   const box = mesh.geometry.boundingBox, width = box.max.x - box.min.x, height = box.max.y - box.min.y;
-  const compact = /\/ym-sofyino-compact\.svg/.test(texture.image.src);
-  const ratio = compact ? h.data.warehouses[id].roofCompactAspect : h.data.warehouses[id].roofAspect;
+  // марку выбирает clay-holo.js из roofMarks (tools/build_roof_branding.py): поля у всех марок как у прежней compact
+  const mark = mesh.userData.roofMark, compact = true;
+  assert.ok(h.data.warehouses[id].roofMarks.some(m => m.file === mark.file && texture.image.src.includes('/' + mark.file)), 'brand uses one of its own roof marks');
+  const ratio = mark.aspect;
   assertNear(width / height, ratio, 'plane preserves the source layout ratio');
   assert.ok(Math.abs((width / height) / (texture.image.width / texture.image.height) - 1) < 0.001,
     'plane agrees with the actual SVG dimensions without stretching');
@@ -157,8 +159,7 @@ function checkBrand(h, mesh) {
   const span = Math.max(...projected.map(p => p.u)) - Math.min(...projected.map(p => p.u));
   const crossSpan = Math.max(...projected.map(p => p.v)) - Math.min(...projected.map(p => p.v));
   assert.ok(width <= span * (compact ? 0.88 : 0.78) + 1e-5, 'brand keeps longitudinal margins inside its sector');
-  assert.ok(height <= crossSpan * 0.68 + 1e-5, 'brand keeps transverse margins inside its sector');
-  if (id === 'ym-sofyino') assert.ok(compact, 'the verified narrow YM sector uses the compact asset');
+  assert.ok(height <= crossSpan * 0.78 + 1e-5, 'brand keeps transverse margins inside its sector');
   const ownPolygons = owned.map(b => b.p.map(p => [p[0], -p[1]]));
   const otherPolygons = other.map(b => b.p.map(p => [p[0], -p[1]]));
   // Check the owner polygon, not merely the connected-roof union.

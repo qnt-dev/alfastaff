@@ -14,7 +14,9 @@ h1{font-size:18px;margin:0}a{color:#e6a0a5;text-decoration:none}nav{display:flex
 select{flex:1;min-width:0;font:inherit;padding:9px 12px;background:#242424;color:#fff;border:1px solid #555;border-radius:7px;cursor:pointer}
 select:focus-visible,a:focus-visible{outline:2px solid #b6efff;outline-offset:3px}
 #frame{position:relative;width:100%;height:min(66vh,610px);min-height:360px;overflow:hidden}
+#frame.is-maquette{overflow:visible}
 #frame::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(rgba(255,255,255,.55) 0 0) left top/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) left top/1.4px 16px,linear-gradient(rgba(255,255,255,.55) 0 0) right top/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) right top/1.4px 16px,linear-gradient(rgba(255,255,255,.55) 0 0) left bottom/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) left bottom/1.4px 16px,linear-gradient(rgba(255,255,255,.55) 0 0) right bottom/16px 1.4px,linear-gradient(rgba(255,255,255,.55) 0 0) right bottom/1.4px 16px;background-repeat:no-repeat}
+#frame.is-maquette::before{display:none}
 #clay{position:absolute;left:-11%;top:-6%;width:122%;height:112%;pointer-events:none}canvas{display:block;width:100%;height:100%}
 #regional{position:absolute;left:50%;top:0;transform:translateX(-50%)}#regional[hidden],#clay[hidden]{display:none}#frame.is-regional::before{display:none}
 #label{--leg:40px;--rise:28.284px;position:absolute;z-index:1;width:0;height:0;pointer-events:none;color:#fff}
@@ -48,9 +50,9 @@ p{color:#aaa;margin:12px 0}#status{font-size:12px;min-height:18px}
 <script src="js/objects.js?v=20261029-perf1"></script>
 <script src="js/data.js?v=20261029-perf1"></script>
 <script src="js/roads.js?v=20261029-perf1"></script>
-<script src="js/clay-holo.js?v=20261029-perf1"></script>
-<script src="js/clay-map.js?v=20261029-perf1"></script>
-<script src="js/geo-panel.js?v=20261029-perf1"></script>
+<script src="js/clay-holo.js?v=20261101-maquette-clean1"></script>
+<script src="js/clay-map.js?v=20261101-maquette-clean1"></script>
+<script src="js/geo-panel.js?v=20261101-maquette-clean1"></script>
 <script>
 (function(){
   'use strict';
@@ -63,7 +65,18 @@ p{color:#aaa;margin:12px 0}#status{font-size:12px;min-height:18px}
   var copy=label.querySelector('.copy');
   if(document.fonts&&document.fonts.load)document.fonts.load('400 16px HoverMono','Склад Warehouse').catch(function(){});
   function showLabel(on){label.hidden=!(on&&api&&api.isReady()&&regional.hidden);}
-  function size(){showLabel(false);if(api)api.resize(frame.clientWidth,frame.clientHeight);regional.style.width=Math.min(frame.clientWidth,frame.clientHeight/1.55)+'px';if(flat)flat.resize();}
+  function size(){
+    showLabel(false);
+    var w=frame.clientWidth,h=frame.clientHeight,maquette=/^(ym|ozon)-sofyino$/.test(selected)&&regional.hidden;
+    if(maquette)frame.classList.add('is-maquette');else frame.classList.remove('is-maquette');
+    if(api){
+      var b=api.bleed?api.bleed(w,h,selected):{x:Math.round(w*.11),t:Math.round(h*.06),b:Math.round(h*.06)},layer=document.getElementById('clay'),layout;
+      layer.style.left=-b.x+'px';layer.style.top=-b.t+'px';layer.style.width=(w+2*b.x)+'px';layer.style.height=(h+b.t+b.b)+'px';
+      if(maquette){var r=frame.getBoundingClientRect(),vw=document.documentElement&&document.documentElement.clientWidth||window.innerWidth||w,center=r.left+w/2;layout={maquetteHorizontalLimit:Math.max(.9,Math.min(center-12,vw-12-center)*2/w)};}
+      api.resize(w,h,layout);
+    }
+    regional.style.width=Math.min(w,h/1.55)+'px';if(flat)flat.resize();
+  }
   function showRegional(id){
     regional.hidden=false;frame.classList.add('is-regional');document.getElementById('clay').hidden=true;showLabel(false);size();
     if(!flat)flat=AS.HeroGeo(regional,{regionalOnly:true,onPick:function(i){var object=AS.OBJECTS.filter(function(o){return o.geo;})[i];if(object)select(object.id);}});
@@ -78,7 +91,8 @@ p{color:#aaa;margin:12px 0}#status{font-size:12px;min-height:18px}
     history.replaceState(null,'','tools/map-preview.html?clayid='+encodeURIComponent(id));
     frame.setAttribute('aria-label','Карта квартала: '+object.short+'. Наведите на склад. С клавиатуры — Enter, скрыть — Escape.');
     if(!api){showRegional(id);return;}
-    api.load(id).then(function(d){if(token!==serial)return;if(!d){showRegional(id);return;}regional.hidden=true;frame.classList.remove('is-regional');document.getElementById('clay').hidden=false;status.textContent='';document.getElementById('help').textContent='Наведите на здание. Голубой импульс проходит вдоль склада.';copy.textContent=object.short;showLabel(false);}).catch(function(){if(token===serial)showRegional(id);});
+    size();
+    api.load(id).then(function(d){if(token!==serial)return;if(!d){showRegional(id);return;}regional.hidden=true;frame.classList.remove('is-regional');document.getElementById('clay').hidden=false;status.textContent='';document.getElementById('help').textContent='Наведите на здание. Голубой импульс проходит вдоль склада.';copy.textContent=object.short;size();}).catch(function(){if(token===serial)showRegional(id);});
   }
   picker.addEventListener('change',function(){select(picker.value);});
   frame.addEventListener('pointermove',function(e){if(!api||!regional.hidden)return;var r=frame.getBoundingClientRect();api.pointer((e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1);if(e.pointerType!=='touch')showLabel(!e.buttons&&api.pickWarehouse(e.clientX,e.clientY));else if(touch&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>8){touch.moved=true;showLabel(false);}});

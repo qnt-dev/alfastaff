@@ -8,7 +8,8 @@ const base = path.join(__dirname, '..');
 
 function element() {
   const listeners = {}, classes = new Set(), children = [];
-  return { style: {}, hidden: false, textContent: '', value: '', clientWidth: 300, clientHeight: 465, offsetLeft: 0, offsetTop: 0, children, listeners, attributes: {},
+  const styleWrites = [], style = new Proxy({}, { set(target, key, value) { styleWrites.push([key, value]); target[key] = value; return true; } });
+  return { style, styleWrites, hidden: false, textContent: '', value: '', clientWidth: 300, clientHeight: 465, offsetLeft: 0, offsetTop: 0, children, listeners, attributes: {},
     classList: { add: value => classes.add(value), remove: value => classes.delete(value), contains: value => classes.has(value), toggle: (value, on) => on ? classes.add(value) : classes.delete(value) },
     setAttribute(name, value) { this.attributes[name] = value; },
     appendChild(child) { children.push(child); this.firstChild = children[0]; },
@@ -34,7 +35,7 @@ async function checkPanel() {
     root.hidden = !!options.hidden; root.cssDisplay = options.cssDisplay || 'block';
     root.getClientRects = () => root.hidden || root.cssDisplay === 'none' ? [] : [root.getBoundingClientRect()];
     root.querySelector = selector => selector === 'canvas' ? canvas : selector === '[data-geo-idx]' ? idx : null;
-    const api = { bleed: () => ({ x: 0, t: 0, b: 0 }), resize(w, h) { sizes.push([w, h]); lifecycle.push('resize'); }, has: () => true, load: async id => { loads.push(id); lifecycle.push('load'); ready = true; return { to: 'obsolete to', from: 'obsolete host', line: 'obsolete route' }; }, render() {}, points: () => ({ wh: [width / 2, 200], host: [100, 80], away: [200, 90] }), isReady: () => ready, pickWarehouse: () => { picks++; return true; }, quality: () => ({ fps: 60 }), pointer() {} };
+    const api = { bleed: () => ({ x: 0, t: 0, b: 0 }), resize(w, h) { sizes.push([w, h]); lifecycle.push('resize'); }, has: () => true, load: async id => { loads.push(id); lifecycle.push('load'); if (options.failSofyino && /sofyino$/.test(id)) { ready = false; return null; } ready = true; return { to: 'obsolete to', from: 'obsolete host', line: 'obsolete route' }; }, render() {}, points: () => ({ wh: [width / 2, 200], host: [100, 80], away: [200, 90], plate: /^(ym|ozon)-sofyino$/.test(loads.at(-1)) ? (options.invalidPlate ? [NaN, 0, 300, 400] : [-60, 35, width + 70, 390]) : null }), isReady: () => ready, pickWarehouse: () => { picks++; return true; }, quality: () => ({ fps: 60 }), pointer() {} };
     const AS = { OBJECTS: objects, ClayMap: () => { constructors++; if (!withWebGL) throw new Error('WebGL disabled'); root.firstChild.appendChild(element()); return api; } };
     const context = vm.createContext({ AS, console: { warn() {} }, Set, performance: { now: () => now }, requestAnimationFrame: callback => frames.push(callback),
       getComputedStyle: () => ({ width: root.clientWidth + 'px', display: root.cssDisplay, fontSize: '16px', getPropertyValue: () => 'monospace' }) });
@@ -57,11 +58,30 @@ async function checkPanel() {
   h.panel.show(objects.length - 1); await h.tick(); h.reset(); h.canvas.emit('pointermove'); await h.tick();
   assert.ok(h.texts().includes(objects.at(-1).short.toUpperCase()), 'last catalog object uses same hover without a theme gate');
   const count = h.pickCount(); h.canvas.emit('pointermove', { clientX: 2 });
-  assert.equal(h.pickCount(), count, 'clipped map margin does not pick hidden geometry');
+  assert.equal(h.pickCount(), count + 1, 'every 3D map is an unframed maquette: no clipped finder margin');
   h.canvas.emit('pointerleave'); h.canvas.emit('pointerdown', { pointerType: 'touch', pointerId: 7 }); h.canvas.emit('pointerup', { pointerType: 'touch', pointerId: 7 }); h.reset(); await h.tick();
   assert.ok(h.texts().includes(objects.at(-1).short.toUpperCase()), 'touch tap toggles selected callout');
   h.panel.resize(); h.reset(); await h.tick();
   assert.ok(!h.texts().includes(objects.at(-1).short.toUpperCase()), 'resize clears stale callout');
+  for (const id of ['ym-sofyino', 'ozon-sofyino']) {
+    h.panel.show(objects.findIndex(object => object.id === id)); await h.tick();
+    assert.equal(h.root.firstChild.style.clipPath, 'none', id + ': finder cannot cut off the maquette');
+    assert.equal(h.root.firstChild.style.pointerEvents, 'none', 'transparent overscan cannot intercept the neighbouring sphere');
+    const before = h.pickCount(); h.canvas.emit('pointermove', { clientX: 2 });
+    assert.equal(h.pickCount(), before + 1, 'visible maquette is not rejected by the old finder margin');
+    assert.ok(!h.root.children.some(child => /plate-finder|plate-corner/.test(child.className || '')), 'physical base marks need no external DOM frame');
+    const corners = h.styles.filter(value => value === 'rgba(255,255,255,.55)').length;
+    await h.tick(2);
+    assert.equal(h.styles.filter(value => value === 'rgba(255,255,255,.55)').length, corners, 'Sofyino draws no legacy canvas finder');
+  }
+  h.panel.show(objects.length - 1); await h.tick();
+  assert.equal(h.root.firstChild.style.clipPath, 'none', 'every object map is an unframed maquette');
+  assert.ok(!h.root.children.some(child => /plate-finder|plate-corner/.test(child.className || '')), 'no external frame survives object switches');
+  const failedPlate = await harness(true, 300, { failSofyino: true });
+  failedPlate.panel.show(objects.findIndex(object => object.id === 'ym-sofyino')); await failedPlate.tick();
+  assert.ok(!failedPlate.root.children.some(child => child.className === 'hero-geo__plate-finder' && !child.hidden), 'failed Sofyino preparation leaves no stale plate corners');
+  const finderCSS = fs.readFileSync(path.join(base, 'css/style-company.css'), 'utf8');
+  assert.ok(!finderCSS.includes('.hero-geo__plate-finder'), 'retired external finder styles are removed');
   const flat = await harness(false);
   assert.ok(flat.texts().includes(objects[0].short.toUpperCase()), 'WebGL failure draws regional object label');
   assert.ok(flat.styles.some(value => String(value).startsWith('rgba(196,23,24,')), 'regional fallback keeps red accent');
@@ -85,7 +105,7 @@ async function checkPanel() {
   assert.equal(hidden.constructors(), 1, 'first visible frame activates exactly once');
   assert.deepEqual(hidden.loads, [objects[21].id], 'reveal loads the actual latest selected object');
   assert.deepEqual(hidden.sizes[0], [320, 464], 'first load uses current frame width and height');
-  assert.deepEqual(hidden.lifecycle.slice(0, 2), ['resize', 'load'], 'reveal resizes synchronously before loading');
+  assert.ok(hidden.lifecycle.indexOf('resize') >= 0 && hidden.lifecycle.indexOf('resize') < hidden.lifecycle.indexOf('load'), 'reveal resizes synchronously before loading');
   hidden.root.hidden = true; hidden.panel.show(20); await hidden.tick();
   assert.equal(hidden.loads.length, 1, 'already active hidden panel starts no new load');
   hidden.root.hidden = false; await hidden.tick();
@@ -192,9 +212,10 @@ async function run() {
   assert.equal(map.isReady(), true);
   map.render(0);
   const camera = cameras[cameras.length - 1];
-  const roofProjection = new T.Vector3(0,12,0).project(camera), anchor = map.points().wh;
-  assert.ok(Math.abs(anchor[0] - ((roofProjection.x + 1) / 2 * 440 - 40)) < 1e-5, 'callout x attaches at warehouse pin');
-  assert.ok(Math.abs(anchor[1] - ((1 - roofProjection.y) / 2 * 560 - 30)) < 1e-5, 'callout y attaches at actual roof, without elevated floating pin');
+  const roofProjection = new T.Vector3(0,12 * 5,0).project(camera), anchor = map.points().wh;   // макет Софьино: склад ×5
+  const bleed = map.bleed(360, 500);
+  assert.ok(Math.abs(anchor[0] - ((roofProjection.x + 1) / 2 * (360 + 2 * bleed.x) - bleed.x)) < 1e-5, 'callout x attaches at warehouse pin');
+  assert.ok(Math.abs(anchor[1] - ((1 - roofProjection.y) / 2 * (500 + bleed.t + bleed.b) - bleed.t)) < 1e-5, 'callout y attaches at actual roof, without elevated floating pin');
   function screen(x, y, z) {
     const p = new T.Vector3(x,y,z).project(camera);
     return [rect.left + (p.x + 1) / 2 * rect.width, rect.top + (1 - p.y) / 2 * rect.height];

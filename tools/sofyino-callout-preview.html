@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Софьино — пунктирная выноска</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#121212;color:#fff;font:13px/1.4 Arial,sans-serif}
+  .review{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 20px;border-bottom:1px solid #292929}
+  .review p{margin:0;color:#aaa}.review strong{color:#fff;font-weight:500}
+  .review nav{display:flex;gap:4px;flex:none}
+  .review button{border:0;border-radius:6px;padding:7px 12px;background:transparent;color:#aaa;font:inherit;cursor:pointer}
+  .review button[aria-pressed=true]{background:#303030;color:#fff}
+  .review button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .viewport{position:relative;width:100%;overflow:hidden;min-height:360px}
+  iframe{position:absolute;left:0;top:0;width:2400px;height:1000px;border:0;transform-origin:0 0;background:#121212}
+  .loading{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;pointer-events:none}
+  .loading[hidden]{display:none}
+  @media(max-width:650px){.review{padding:10px 12px;gap:8px}.review p{max-width:180px;font-size:11px}.review button{padding:7px 9px;font-size:11px}}
+</style>
+<header class="review">
+  <p><strong>Софьино</strong> · пунктирная выноска</p>
+  <nav aria-label="Масштаб просмотра">
+    <button type="button" data-view="whole" aria-pressed="true">Весь экран</button>
+    <button type="button" data-view="detail" aria-pressed="false">Связь крупнее</button>
+  </nav>
+</header>
+<main class="viewport">
+  <iframe title="Первый экран Альфа-Стафф с пунктирной выноской к карте"></iframe>
+  <div class="loading" role="status">Загрузка первого экрана…</div>
+</main>
+<script>
+(function(){
+  'use strict';
+  var frame=document.querySelector('iframe'), viewport=document.querySelector('.viewport');
+  var controls=Array.from(document.querySelectorAll('[data-view]'));
+  var params=new URLSearchParams(location.search), view=params.get('view')==='detail'?'detail':'whole';
+  var WIDTH=2400,HEIGHT=1000,latest=null,dispose=null;
+
+  function fit(){
+    var available=Math.max(360,innerHeight-document.querySelector('.review').offsetHeight);
+    var area=view==='detail'&&latest?latest:{left:0,top:0,width:WIDTH,height:HEIGHT};
+    var scale=Math.min(viewport.clientWidth/area.width,available/area.height);
+    var height=view==='detail'?Math.min(available,area.height*scale):HEIGHT*scale;
+    viewport.style.height=Math.max(360,height)+'px';
+    frame.style.transform='translate('+((viewport.clientWidth-area.width*scale)/2-area.left*scale)+'px,'+
+      (Math.max(0,(height-area.height*scale)/2)-area.top*scale)+'px) scale('+scale+')';
+  }
+  controls.forEach(function(button){
+    button.setAttribute('aria-pressed',String(button.dataset.view===view));
+    button.addEventListener('click',function(){
+      view=button.dataset.view;
+      controls.forEach(function(b){b.setAttribute('aria-pressed',String(b===button));});fit();
+    });
+  });
+  addEventListener('resize',fit);
+  addEventListener('pagehide',function(){if(dispose)dispose();});
+
+  // Review-only instrumentation observes the existing camera after its normal
+  // render. It projects the four actual ground corners; it does not alter the
+  // scene, camera, renderer settings, materials, or number of rendering passes.
+  var projectionHook='('+function(){
+    var AS=window.AS,make=AS&&AS.ClayHolo;
+    if(!make)return;
+    var peek=AS.Sphere&&AS.Sphere.prototype.peekObject;
+    if(peek)AS.Sphere.prototype.peekObject=function(){
+      var index=peek.apply(this,arguments);
+      if(this.mode==='hero'&&!this.calloutInitialPicked){
+        this.calloutInitialPicked=true;
+        var at=this.prompt.order.indexOf(0),next=this.prompt.cursor;
+        if(at>=0){var old=this.prompt.order[next];this.prompt.order[next]=0;this.prompt.order[at]=old;return 0;}
+      }
+      return index;
+    };
+    function capture(T,renderer){
+      var api=make.apply(this,arguments),render=api.render,cv=renderer.domElement;
+      var v=new T.Vector3(),corners=new Float64Array(8),ground=null,lastScene=null;
+      api.render=function(now,scene,camera){
+        var result=render.apply(this,arguments);
+        if(!cv.closest('[data-hero-geo]'))return result;
+        if(scene!==lastScene||!ground||ground.parent!==scene){ground=scene.getObjectByName('sofyino-maquette-ground');lastScene=scene;}
+        if(!ground){cv.calloutCorners=null;return result;}
+        var bounds=cv.getBoundingClientRect(),p=ground.geometry.parameters,n=0;
+        [-1,1].forEach(function(x){[-1,1].forEach(function(y){
+          v.set(x*p.width/2,y*p.height/2,0).applyMatrix4(ground.matrixWorld).project(camera);
+          corners[n++]=bounds.left+(v.x+1)*bounds.width/2;
+          corners[n++]=bounds.top+(1-v.y)*bounds.height/2;
+        });});
+        cv.calloutCorners=corners;
+        return result;
+      };
+      return api;
+    }
+    Object.keys(make).forEach(function(key){capture[key]=make[key];});
+    AS.ClayHolo=capture;
+  }.toString()+')();';
+
+  frame.addEventListener('load',function(){
+    if(dispose){dispose();dispose=null;}
+    var doc=frame.contentDocument,win=frame.contentWindow;
+    var root=doc&&doc.querySelector('[data-hero-geo]'),head=root&&root.querySelector('.hero-geo__head');
+    var sphere=doc&&doc.querySelector('[data-sphere="hero"]'),stage=doc&&doc.getElementById('hero-stage');
+    if(!head||!sphere||!stage)return;
+    if(params.has('original')){document.querySelector('.loading').hidden=true;return;}
+    var style=doc.createElement('style');
+    style.textContent=`
+      .hero.is-cut.has-index .hero-geo.callout-preview-active .hero-geo__head{
+        position:absolute;left:var(--callout-x);top:var(--callout-y);width:max-content;min-width:190px;
+        height:72px;margin:0;padding:0;display:flex;flex-direction:column;align-items:flex-start;
+        justify-content:flex-start;gap:12px;z-index:12;pointer-events:none;
+      }
+      .callout-preview-active .hero-geo__head .geo-maps{position:static;pointer-events:auto}
+      .callout-preview-active .hero-geo__head .hero-geo__nav{pointer-events:auto;margin:0}
+      .callout-preview-active .hero-geo__head .mapsm{top:calc(100% + 12px);left:0;right:auto;bottom:auto;width:352px;pointer-events:auto}
+      .callout-preview-active .hero-geo__head button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+      .callout-scene{position:absolute;left:0;top:0;width:100%;height:100%;z-index:7;overflow:visible;pointer-events:none}
+      .callout-scene path{fill:none;stroke:rgba(255,255,255,.72);stroke-width:1.2;stroke-dasharray:3 3;stroke-linecap:round;stroke-linejoin:round}
+      .callout-scene circle{fill:#121212;stroke:rgba(255,255,255,.9);stroke-width:1.2}
+    `;
+    doc.head.appendChild(style);
+    var slot=doc.createElement('div');slot.className='callout-head-slot';slot.hidden=true;slot.setAttribute('aria-hidden','true');head.before(slot);
+    var NS='http://www.w3.org/2000/svg',svg=doc.createElementNS(NS,'svg');
+    svg.classList.add('callout-scene');svg.setAttribute('aria-hidden','true');svg.style.display='none';
+    var line=doc.createElementNS(NS,'path'),dot=doc.createElementNS(NS,'circle');
+    svg.appendChild(line);svg.appendChild(dot);stage.appendChild(svg);
+    var card=sphere.querySelector('.sphere-card'),cardHead=card.querySelector('.sc-head');
+    var cv=root.querySelector('.hero-geo__canvas'),raf=0,last=0,lastPath='';
+    var alive=true,failed=false;
+
+    function reset(){
+      if(!root.classList.contains('callout-preview-active')&&svg.style.display==='none')return;
+      root.classList.remove('callout-preview-active');slot.hidden=true;slot.style.height='';svg.style.display='none';
+      head.style.height='';head.style.gap='';
+    }
+    function paint(){
+      var hero=stage.closest('.hero'),mapCanvas=root.querySelector('.clay__cv');
+      var points=mapCanvas&&mapCanvas.calloutCorners;
+      var selected=/Софьино/i.test(cv.getAttribute('aria-label')||'');
+      if(root.hidden||!hero.classList.contains('has-index')||!selected||!points){reset();return;}
+      var k=parseFloat(win.getComputedStyle(doc.documentElement).fontSize)/16;
+      if(!root.classList.contains('callout-preview-active')){
+        var old=win.getComputedStyle(head);slot.style.height=(head.offsetHeight+(parseFloat(old.marginBottom)||0))+'px';
+        slot.hidden=false;root.classList.add('callout-preview-active');
+      }
+      var s=sphere.getBoundingClientRect(),r=root.getBoundingClientRect(),g=stage.getBoundingClientRect();
+      var c=cardHead.getBoundingClientRect(),anchor={x:points[0],y:points[1]};
+      for(var i=2;i<8;i+=2)if(points[i]<anchor.x)anchor={x:points[i],y:points[i+1]};
+      var jointX=s.right+18*k,headX=jointX+16*k,headY=anchor.y-90*k;
+      head.style.setProperty('--callout-x',(headX-r.left)+'px');
+      head.style.setProperty('--callout-y',(headY-r.top)+'px');
+      head.style.height=(72*k)+'px';head.style.gap=(12*k)+'px';
+      var startX=c.right+7*k,startY=c.top+c.height*.5,endX=anchor.x,endY=anchor.y;
+      // Keep the vertical segment in the free space to the sphere's right.
+      // A short final horizontal segment lands on the projected ground corner.
+      var route='M '+(startX-g.left).toFixed(1)+' '+(startY-g.top).toFixed(1)+
+        ' H '+(jointX-g.left).toFixed(1)+' V '+(endY-g.top).toFixed(1)+' H '+(endX-g.left).toFixed(1);
+      if(route!==lastPath){line.setAttribute('d',route);lastPath=route;}
+      dot.setAttribute('cx',(endX-g.left).toFixed(1));dot.setAttribute('cy',(endY-g.top).toFixed(1));dot.setAttribute('r',(2.8*k).toFixed(2));
+      line.style.strokeWidth=(1.2*k)+'px';line.style.strokeDasharray=(3*k)+' '+(3*k);
+      dot.style.strokeWidth=(1.2*k)+'px';
+      var mapLayer=root.querySelector('.hero-geo__clay');
+      var opacity=Math.min(parseFloat(win.getComputedStyle(card).opacity)||0,parseFloat(win.getComputedStyle(mapLayer).opacity)||0);
+      svg.style.display='';svg.style.opacity=String(card.classList.contains('is-visible')?opacity:0);
+      var cropLeft=Math.max(0,s.left-35*k),cropTop=Math.max(0,s.top-45*k);
+      var maxX=Math.max(points[0],points[2],points[4],points[6]);
+      var maxY=Math.max(points[1],points[3],points[5],points[7]);
+      latest={left:cropLeft,top:cropTop,width:Math.min(WIDTH,maxX+45*k)-cropLeft,
+        height:Math.min(HEIGHT,Math.max(s.bottom,maxY+45*k)+35*k)-cropTop};
+      document.querySelector('.loading').hidden=true;fit();
+    }
+    function tick(now){
+      if(!alive)return;
+      raf=win.requestAnimationFrame(tick);
+      if(doc.hidden||now-last<33)return;
+      last=now;
+      try{paint();}catch(error){if(!failed){failed=true;console.error('Callout preview:',error);}reset();}
+    }
+    raf=win.requestAnimationFrame(tick);
+    dispose=function(){alive=false;win.cancelAnimationFrame(raf);reset();svg.remove();slot.remove();style.remove();};
+  });
+
+  fetch('../index.html').then(function(response){if(!response.ok)throw new Error('HTTP '+response.status);return response.text();}).then(function(html){
+    html=html.replace(/<head[^>]*>/i,'$&<base href="/">');
+    if(!params.has('original'))html=html.replace(/(<script\s+src="js\/main\.js[^>]*>)/,
+      '<script>'+projectionHook+'<\/script>$1');
+    html=html.replace(/\b(src|href)="((?:assets|css|js)\/)/g,'$1="/$2');
+    frame.srcdoc=html;
+  }).catch(function(error){document.querySelector('.loading').textContent='Не удалось загрузить сайт: '+error.message;});
+  fit();
+})();
+</script>
+</html>
