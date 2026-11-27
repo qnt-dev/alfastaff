@@ -290,6 +290,7 @@
     var from = this.globe.quaternion.clone();
     var to = this.targetQuatFor(dir);
     this.prompt.index = index;
+    this.prompt.mode = 'focus';
     this.prompt.pointLocal = dir.clone().multiplyScalar(RADIUS);
     this.controls.autoTarget = 0;
     this.controls.autoSpeed = 0;
@@ -433,7 +434,7 @@
   };
 
   /* ---------- hero: автопоказ и наведение ---------- */
-  // какой объект сфера покажет следующим (не сдвигая очередь) — панель «География объектов» стартует сразу с него
+  // Какой объект сфера покажет следующим, не сдвигая очередь.
   Sphere.prototype.peekObject = function () { var i = this.nextObject(); this.prompt.cursor--; return i; };
   Sphere.prototype.nextObject = function () {
     var P = this.prompt, n = this.objects.length;
@@ -464,14 +465,12 @@
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
-  // пауза автопоказа (кнопка в панели «География объектов»): карточка текущего объекта остаётся, сфера стоит;
-  // автопоказ не возобновляется ни от мыши, ни от стрелок — только повторным нажатием
+  // Пауза сохраняет выбранный объект, пока пользователь не переключит его или не включит автопоказ.
   Sphere.prototype.setPaused = function (on, index) {
     var P = this.prompt;
     this.paused = !!on;
     if (this.mode !== 'hero') return;
     if (!on) { this.queueAutoplay(1500); return; }
-    if (P.mode !== 'autoplay') return;
     clearTimeout(P.timer);
     if (P.visible) { P.mode = 'focus'; if (this.card) this.card.classList.remove('is-auto'); }
     else if (index != null && index >= 0) this.focus(index);   // между карточками — показываем объект, что на карте
@@ -484,6 +483,7 @@
     P.mode = 'autoplay';
     P.timer = setTimeout(function () {
       if (self.state.inside || self.controls.dragging || P.mode !== 'autoplay') return;
+      if (self.card && self.card.contains(document.activeElement)) { self.queueAutoplay(1500); return; }
       if (P.visible) { self.hideCard(); self.queueAutoplay(260); return; }
       var idx = self.nextObject();
       P.index = idx;
@@ -502,7 +502,7 @@
     var hit = this.raycaster.intersectObject(this.hitSphere, false)[0];
     if (hit) u.u_hover_position.value.copy(this.globe.worldToLocal(hit.point.clone()));
     else u.u_hover_position.value.copy(FAR);
-    if (this.mode !== 'hero') return;
+    if (this.mode !== 'hero' || this.paused || this.overCard || (this.prompt.visible && this.prompt.mode === 'focus')) return;
     if (this.prompt.visible && this.prompt.mode === 'manual' && !this.controls.dragging && !this.overCard && this.prompt.screen) {
       var px = (this.state.ndc.x + 1) / 2 * this.state.w, py = (1 - this.state.ndc.y) / 2 * this.state.h;
       if (Math.hypot(px - this.prompt.screen.x, py - this.prompt.screen.y) > 70) this.hideCard();
@@ -562,15 +562,13 @@
     wrap.addEventListener('pointerenter', function (e) {
       if (e.pointerType === 'touch') return;
       setNDC(e); S.inside = true;
-      if (self.mode === 'hero') {
+      if (self.mode === 'hero' && self.prompt.mode === 'autoplay') {
         clearTimeout(self.prompt.timer);
-        if (self.prompt.mode === 'autoplay') {
-          // курсор вошёл прямо на карточку — оставляем её, чтобы по ней можно было кликнуть
-          var r = self.card ? self.card.getBoundingClientRect() : null;
-          var onCard = r && self.prompt.visible && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-          if (onCard) { self.prompt.mode = 'manual'; self.overCard = true; self.card.classList.remove('is-auto'); }
-          else self.hideCard();
-        }
+        // курсор вошёл прямо на карточку — оставляем её, чтобы по ней можно было кликнуть
+        var r = self.card ? self.card.getBoundingClientRect() : null;
+        var onCard = r && self.prompt.visible && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (onCard) { self.prompt.mode = 'manual'; self.overCard = true; self.card.classList.remove('is-auto'); }
+        else self.hideCard();
       }
       self.syncSpeed();
     });
@@ -594,7 +592,7 @@
     }
     window.addEventListener('resize', function () { self.updateClip(); });
     wrap.addEventListener('touchend', function () {
-      if (self.mode === 'hero') { self.hideCard(); self.queueAutoplay(900); }
+      if (self.mode === 'hero' && !self.paused && !e.target.closest('.sphere-card')) { self.hideCard(); self.queueAutoplay(900); }
     }, { passive: true });
     document.addEventListener('visibilitychange', function () { self.last = 0; });
   };

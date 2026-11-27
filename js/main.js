@@ -507,10 +507,18 @@
 
   // сферы
   var heroSphereApi = null, heroClip = null;
-  var heroIndex = $('[data-hero-index]'), heroIndexList = $('[data-hero-index-list]'), heroIndexResume = 0;
-  // справа от сферы — карта «География объектов» (js/geo-panel.js); если её нет на странице — список объектов
-  var heroGeo = null, heroGeoEl = $('[data-hero-geo]');
-  var heroPaused = false, heroPauseBtn = $('[data-geo-pause]');
+  var heroNav = $('[data-hero-objects-nav]'), heroIndexResume = 0, heroCurrent = 0;
+  var heroPaused = false, heroPauseBtn = $('[data-geo-pause]', heroNav);
+  var heroObjectCount = AS.OBJECTS.length;
+  function markHeroIndex(i) {
+    heroCurrent = i;
+    var count = heroNav && $('[data-geo-idx]', heroNav);
+    if (count) count.textContent = String(i + 1).padStart(2, '0') + ' / ' + heroObjectCount;
+  }
+  function showHeroObject(i) {
+    markHeroIndex(i);
+    if (AS.ObjectOrbit) AS.ObjectOrbit.select(i);
+  }
   function heroPick(i) {
     if (!heroSphereApi) return;
     heroSphereApi.focus(i);
@@ -518,51 +526,33 @@
     clearTimeout(heroIndexResume);
     if (!heroPaused) heroIndexResume = setTimeout(function () { heroSphereApi.queueAutoplay(0); }, 7000);
   }
-  if (heroGeoEl && AS.HeroGeo) heroGeo = safely('карта объекта', function () { return AS.HeroGeo(heroGeoEl, { onPick: heroPick }); });
-  // пауза: сфера перестаёт перебирать объекты — можно спокойно рассмотреть карту
-  if (heroPauseBtn) heroPauseBtn.addEventListener('click', function () {
+  if (heroNav && heroPauseBtn) heroPauseBtn.addEventListener('click', function () {
     heroPaused = !heroPaused;
     clearTimeout(heroIndexResume);
     heroPauseBtn.classList.toggle('is-paused', heroPaused);
     heroPauseBtn.setAttribute('aria-pressed', String(heroPaused));
     heroPauseBtn.setAttribute('aria-label', heroPaused ? 'Продолжить показ объектов' : 'Остановить показ объектов');
     heroPauseBtn.title = heroPaused ? 'Продолжить' : 'Пауза';
-    if (heroSphereApi) heroSphereApi.setPaused(heroPaused, heroGeo ? heroGeo.current() : null);
+    if (heroSphereApi) heroSphereApi.setPaused(heroPaused, heroCurrent);
   });
-  // «Как добраться» в шапке карты объекта — меню карт (js/maps-menu.js). Пока меню открыто, сфера не перебирает объекты —
-  // иначе карта сменится, а ссылки в меню останутся от прежнего объекта
-  var mapsBtn = $('[data-geo-maps]'), mapsWasPaused = false, mapsMenu = null;
-  if (mapsBtn && AS.MapsMenu && heroGeo) mapsMenu = AS.MapsMenu(mapsBtn, {
-    object: function () { return heroGeo.object ? heroGeo.object() : null; },
-    onOpen: function () { mapsWasPaused = heroPaused; clearTimeout(heroIndexResume); if (!heroPaused && heroSphereApi) heroSphereApi.setPaused(true, heroGeo.current()); },
-    onClose: function () { if (!mapsWasPaused && !heroPaused && heroSphereApi) heroSphereApi.setPaused(false); }
-  });
-  function markHeroIndex(i) {
-    if (heroGeo) heroGeo.show(i);
-    if (mapsMenu) mapsMenu.sync();   // у объекта без точного адреса кнопка «Как добраться» неактивна
-    if (!heroIndexList) return;
-    $$('li', heroIndexList).forEach(function (li, k) { li.classList.toggle('is-on', k === i); });
-  }
-  if (heroIndexList) {
-    heroIndexList.innerHTML = AS.OBJECTS.map(function (o, i) {
-      return '<li><button type="button"><span>' + String(i + 1).padStart(2, '0') + '</span>' + o.short + '<em>' + o.tag + '</em></button></li>';
-    }).join('');
-    // клик по строке поворачивает сферу к складу, потом автопоказ продолжается
-    $$('button', heroIndexList).forEach(function (b, i) { b.addEventListener('click', function () { heroPick(i); }); });
+  if (heroNav && heroObjectCount) {
+    $('[data-geo-prev]', heroNav).addEventListener('click', function () { heroPick((heroCurrent + heroObjectCount - 1) % heroObjectCount); });
+    $('[data-geo-next]', heroNav).addEventListener('click', function () { heroPick((heroCurrent + 1) % heroObjectCount); });
+    heroNav.hidden = false;
   }
   var heroSphere = $('[data-sphere="hero"]');
   if (AS.Sphere && heroSphere) {
     heroSphereApi = safely('сфера первого экрана', function () { return new AS.Sphere(heroSphere, {
       mode: 'hero', objects: AS.OBJECTS, seed: 31, clip: $('#hero-stage'),
-      // область для карточек: над сферой и левее списка (считается в heroLayout)
+      // область для карточек считается в heroLayout
       clipRect: function () {
         var G = $('#hero-stage').getBoundingClientRect();
         if (!heroClip) return G;
         return { left: G.left + heroClip.x0, right: G.left + heroClip.x1, top: G.top, bottom: G.bottom };
       },
-      onShow: markHeroIndex,
-      // карточка на сфере ведёт к этому же складу на карте объектов
+      onShow: showHeroObject,
       onCardClick: function (i) {
+        if (AS.ObjectOrbit) { AS.ObjectOrbit.open(); return; }
         var grid = $('.objects__grid');
         if (!grid) { location.href = 'objects.html#obj=' + encodeURIComponent(AS.OBJECTS[i].id); return; }
         var gh = grid.getBoundingClientRect().height;
@@ -570,28 +560,33 @@
         setTimeout(function () { if (mapApi) mapApi.select(i, true); }, 500);
       },
     }); });
-    // панель справа сразу показывает объект, с которого начнёт сфера (а не первый по списку — без перескока после загрузки)
-    if (heroSphereApi && heroGeo && heroSphereApi.peekObject) heroGeo.show(heroSphereApi.peekObject());
+    if (heroSphereApi) markHeroIndex(heroSphereApi.peekObject());
   }
-  // без WebGL сферы нет: первый экран сам перебирает объекты на карте справа (как это делала сфера), пауза и список работают
+  // Карточки и навигация доступны при отключённом WebGL.
   if (!heroSphereApi && heroSphere) {
     heroSphere.classList.add('is-flat');
     heroSphereApi = (function () {
       var n = AS.OBJECTS.length, at = 0, timer = 0, paused = false;
-      function next() { at = (at + 1) % n; markHeroIndex(at); queue(8000); }
+      var card = $('.sphere-card', heroSphere);
+      function show(i) {
+        $('[data-f="name"]', card).textContent = AS.OBJECTS[i].name;
+        showHeroObject(i);
+      }
+      card.classList.add('is-on', 'is-filled', 'is-details', 'is-visible'); card.removeAttribute('aria-hidden');
+      function next() { at = (at + 1) % n; show(at); queue(8000); }
       function queue(d) { clearTimeout(timer); if (!paused && n > 1) timer = setTimeout(next, d == null ? 8000 : d); }
+      show(0);
       queue();
       return {
-        focus: function (i) { at = i; markHeroIndex(i); clearTimeout(timer); },
+        focus: function (i) { at = i; show(i); clearTimeout(timer); },
         queueAutoplay: function (d) { queue(Math.max(d || 0, 1500)); },
         setPaused: function (on) { paused = !!on; if (on) clearTimeout(timer); else queue(1500); },
-        peekObject: function () { return at; }
+        get paused() { return paused; }
       };
     })();
-    markHeroIndex(0);
   }
 
-  AS.heroSphere = heroSphereApi;   // связка сферы и карты (js/hero-tie.js): точка объекта на сфере
+  AS.heroSphere = heroSphereApi;
   // Ссылка задаёт первый объект. Затем действует обычный автопоказ;
   // только пользовательская кнопка может поставить его на постоянную паузу.
   var initialHeroId = (location.search.match(/[?&]clayid=([\w-]+)/) || [])[1];
@@ -614,11 +609,11 @@
     placeSocial();
     var content = $('.hero__content');
     function reset() {
-      hero.classList.remove('is-cut', 'has-index');
+      hero.classList.remove('is-cut');
       if (content) content.style.paddingLeft = content.style.paddingRight = '';
       hero.style.gridTemplateColumns = ''; sheet.style.background = '';
       sph.style.width = sph.style.left = sph.style.top = '';
-      if (heroIndex) { heroIndex.hidden = true; heroIndex.style.left = heroIndex.style.right = heroIndex.style.top = heroIndex.style.width = ''; heroIndex.style.removeProperty('--hero-geo-head-shift'); }
+      if (heroNav) heroNav.style.removeProperty('--hero-nav-x');
       heroClip = null;
     }
     function done() { if (heroSphereApi && heroSphereApi.updateClip) heroSphereApi.updateClip(); }
@@ -641,89 +636,25 @@
     var blockLeft = Math.min(textLeft, tl.left - (ruleEl.offsetWidth - tl.width) / 2);
     var blockW = textRight - blockLeft, G0 = (window.innerWidth < 1400 ? 56 : 64) * k; // G0 — минимальный воздух слева и справа от блока
     var needLeft = S.left + blockW + 2 * G0;               // левый край выреза не ближе этой линии
-    var mode = null, R, K, cx, sheetRight, listW = 0, listLeft = 0, listGrow = 0;
-
-    // 1) с картой: сфера в вырезе, карта по центру между сферой и правым краем.
-    //    Если в полный размер не помещается (ноутбуки, Windows с масштабом 125–150%) — пробуем компактнее:
-    //    поля у текста меньше, карта уже, сфера меньше. Берём первый вариант, который помещается
-    if (heroIndex) { heroIndex.hidden = false; heroIndex.style.visibility = 'hidden'; listW = heroIndex.offsetWidth; heroIndex.hidden = true; heroIndex.style.visibility = ''; }
-    var listW0 = listW;
-    if (listW) {
-      K = 0.32;
-      var Rmax = S.height * 0.28;
-      //          доля ширины карты, поля у текста, поля у карты, наименьший радиус сферы
-      var FITS = [[1, G0, 44, 220], [0.86, 48 * k, 36, 185], [0.74, 44 * k, 28, 165], [0.66, 40 * k, 24, 150]];
-      for (var fi = 0; fi < FITS.length && !mode; fi++) {
-        var fw = listW0 * FITS[fi][0], fg = FITS[fi][1], padMin = FITS[fi][2] * k, fnl = S.left + blockW + 2 * fg;
-        // самая крупная сфера, при которой помещаются вырез, сфера и карта с минимальными полями
-        R = Math.min(Rmax, (right - fnl - GAP - fw - 2 * padMin) / 2);
-        if (R < FITS[fi][3] * k) continue;
-        listW = fw; G0 = fg; needLeft = fnl;
-        var padTarget = listW * 0.22;                                // поля карты: комфорт
-        var sMin = needLeft + (1 - K) * R + GAP;                    // вырез не задевает текст
-        var sTarget = right - (1 + K) * R - (listW + 2 * padTarget); // список с комфортными полями
-        sheetRight = Math.max(sMin, sTarget);
-        // лист не шире, чем нужно тексту с комфортными полями (2·G0 с каждой стороны). На широких экранах лишнее —
-        // тёмной части: сфера левее, карта крупнее (до 1,3 раза и в пределах высоты листа), остальное — воздух вокруг карты
-        var sCap = sMin + 2 * G0;
-        if (sheetRight > sCap) {
-          var hMax = (S.height * 0.86 - 40 * k) / 1.55;           // высота панели ≈ 1,55 ширины + шапка
-          listGrow = Math.max(0, Math.min(listW * 0.3, (sheetRight - sCap) * 0.4, hMax - listW));
-          listW += listGrow;
-          sheetRight = sCap;
-        }
-        cx = sheetRight + K * R;
-        var D = right - (cx + R);                                   // тёмное поле справа от сферы
-        listLeft = cx + R + (D - listW) / 2;
-        mode = 'list';
-      }
+    var K = 0.45, R = S.height * 0.28, sheetRight;
+    for (;;) {
+      sheetRight = Math.max(needLeft + (1 - K) * R + GAP, right - 220 * k - (1 + K) * R);
+      if (right - (sheetRight + (1 + K) * R) >= 110 * k) break;
+      if (R < 190 * k) { done(); return; }
+      R -= 5 * k;
     }
-
-    // 2) без списка: лист расширяется, справа остаётся узкая полоса
-    if (!mode) {
-      K = 0.45; R = S.height * 0.28;
-      for (;;) {
-        sheetRight = Math.max(needLeft + (1 - K) * R + GAP, right - 220 * k - (1 + K) * R);
-        if (right - (sheetRight + (1 + K) * R) >= 110 * k) { mode = 'wide'; break; }
-        if (R < 190 * k) break;
-        R -= 5 * k;
-      }
-      if (mode) cx = sheetRight + K * R;
-    }
-    if (!mode) { done(); return; }                      // слишком узко — сфера в своей колонке
 
     hero.style.gridTemplateColumns = Math.round(sheetRight - H.left - GAP) + 'px minmax(0, 1fr)';
     S = sheet.getBoundingClientRect();
-    cx = S.right + K * R;
-    if (mode === 'list') listLeft = cx + R + (right - (cx + R) - listW) / 2;
+    var cx = S.right + K * R;
     hero.classList.add('is-cut');
     var cy = S.top + S.height * 0.54, G = stage.getBoundingClientRect();
     sheet.style.background = 'radial-gradient(circle at ' + (cx - S.left).toFixed(1) + 'px ' + (cy - S.top).toFixed(1) + 'px, transparent ' + (R + GAP).toFixed(1) + 'px, #fff ' + (R + GAP + 1.4).toFixed(1) + 'px)';
     sph.style.width = (2 * R).toFixed(1) + 'px';
     sph.style.left = (cx - R - G.left).toFixed(1) + 'px';
     sph.style.top = (cy - R - G.top).toFixed(1) + 'px';
-    if (heroIndex) {
-      heroIndex.hidden = mode !== 'list';
-      if (mode === 'list') {
-        heroIndex.style.left = Math.round(listLeft - G.left) + 'px'; heroIndex.style.right = 'auto';
-        heroIndex.style.width = Math.abs(listW - listW0) > 0.5 ? Math.round(listW) + 'px' : '';
-        heroIndex.classList.toggle('is-narrow', listW < 300 * k);   // узкая карта — кнопки в шапке переносятся под заголовок
-        if (heroGeo) heroGeo.resize();   // высоту панели меряем по её текущей ширине (не ждём ResizeObserver)
-        // середина карты (вместе с шапкой) — ровно на уровне центра сферы; на низких экранах карта приподнимается,
-        // чтобы низом не уходить под кнопку чата в правом нижнем углу (считаем для страницы без прокрутки)
-        var ph = heroIndex.offsetHeight, pTop = cy - ph / 2, pLim = window.innerHeight - 90 * k - ph - window.scrollY;
-        if (pTop > pLim) pTop = Math.max(pLim, S.top + 24 * k);
-        heroIndex.style.top = Math.round(pTop - G.top) + 'px';
-        // Keep the controls beside the hero title. The panel reserves their
-        // painted position above full-height city maps; the maquette stays put.
-        if (heroGeo) {
-          heroIndex.style.setProperty('--hero-geo-head-shift', Math.max(0, Math.round(Math.max(cy - R, tl.top) - pTop)) + 'px');
-          heroGeo.resize();
-        }
-      }
-    }
-    heroClip = { x0: cx - R - G.left, x1: mode === 'list' ? listLeft - G.left - 18 * k : G.width };
-    hero.classList.toggle('has-index', mode === 'list');
+    if (heroNav) heroNav.style.setProperty('--hero-nav-x', (cx - G.left).toFixed(1) + 'px');
+    heroClip = { x0: cx - R - G.left, x1: G.width };
     // 6 · текстовый блок — по центру между левым краем листа и вырезом под сферой
     var cutLeft = cx - R - GAP, newBlockLeft = S.left + (cutLeft - S.left - blockW) / 2;
     content.style.paddingLeft = Math.round(newBlockLeft + (textLeft - blockLeft) - S.left) + 'px';

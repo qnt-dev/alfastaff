@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=20261005branding-only">
   <link rel="stylesheet" href="css/style-company.css?v=20261101-maquette-clean1">
   <link rel="stylesheet" href="css/company.css?v=20261013a">
+  <link rel="stylesheet" href="css/object-orbit.css?v=20261127-1">
   <link rel="stylesheet" href="css/calculators/ui-base.css?v=20261020business38">
 <link rel="stylesheet" href="css/calc-views.css?v=20261020opening43">
 <link rel="stylesheet" href="css/calculators/goal.css?v=20261029-rf6">
@@ -168,8 +169,6 @@
 
       <div class="hero__side">
         <div class="stage" id="hero-stage">
-          <div class="stage__hint mono" aria-hidden="true">Потяните сферу <svg viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.7M13.5 8a5.5 5.5 0 0 1-9.6 3.7M12.3 1.8v2.7H9.6M3.7 14.2v-2.7h2.7" /></svg></div>
-
           <div class="sphere sphere--light" data-sphere="hero">
             <div class="sphere-wrap">
               <div class="sphere-background"></div>
@@ -196,20 +195,11 @@
             </div>
           </div>
 
-          <!-- География объектов: мини-карта и увеличенный регион объекта, который показывает сфера (js/geo-panel.js) -->
-          <div class="hero-index hero-geo" data-hero-index data-hero-geo hidden aria-label="География объектов">
-            <div class="hero-geo__head mono">
-              <!-- «Как добраться»: объект или проживание — в Яндекс Картах, Google Картах или 2ГИС; меню открывается под шапкой, поверх карты (js/maps-menu.js) -->
-              <span class="geo-maps"><button type="button" class="geo-maps__btn" data-geo-maps><i aria-hidden="true"></i>Как добраться<span class="geo-maps__go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></span></button></span>
-              <span class="hero-geo__nav">
+          <div class="hero-objects-nav hero-geo__nav mono" data-hero-objects-nav hidden role="group" aria-label="Показ объектов">
                 <button type="button" class="hero-geo__pause" data-geo-pause aria-pressed="false" aria-label="Остановить показ объектов" title="Пауза"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M5.75 4v8M10.25 4v8" /><path class="i-play" d="M5.5 3.6v8.8L12.5 8z" /></svg></button>
                 <button type="button" data-geo-prev aria-label="Предыдущий объект"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg></button>
-                <span class="hero-geo__idx" data-geo-idx>01 / 23</span>
+                <span class="hero-geo__idx" data-geo-idx></span>
                 <button type="button" data-geo-next aria-label="Следующий объект"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" /></svg></button>
-              </span>
-            </div>
-            <!-- название и адрес объекта — на карточке сферы; здесь только карта (подпись объекта — плашка на карте) -->
-            <canvas class="hero-geo__canvas" role="img" aria-label="Карта: регионы, офисы и трассы к объектам"></canvas>
           </div>
 
           <a class="qr-card" href="https://t.me/alfastaff" target="_blank" rel="noopener">
@@ -955,16 +945,14 @@
   <script src="assets/vendor/three.min.js"></script>
   <script src="js/objects.js?v=20261029-geo1"></script>
   <script src="js/data.js?v=20261028a"></script>
-  <script src="js/sphere-company.js?v=20261019a"></script>
+  <script src="js/sphere-company.js?v=20261127-orbit1"></script>
   <script src="js/morph-company.js?v=20261028a"></script>
   <script src="js/roads.js?v=20261019a"></script>
-  <script src="js/clay-holo.js?v=20261104-plate1"></script>
-  <script src="js/hero-tie.js?v=20261104-main1"></script>
-  <script src="js/clay-map.js?v=20261104-plate1"></script>
-  <script src="js/geo-panel.js?v=20261104-main1"></script>
   <script src="js/places.js?v=20261024b"></script>
   <script src="js/maps-menu.js?v=20261025a"></script>
-  <script src="js/main.js?v=20261103-tie1"></script>
+  <script src="js/object-orbit-scene.js?v=20261127-1"></script>
+  <script src="js/object-orbit.js?v=20261127-1"></script>
+  <script src="js/main.js?v=20261127-orbit1"></script>
   <script src="js/calc-data.js?v=20261028a"></script>
   <script src="js/calc-modal.js?v=20261028a"></script>
   <script src="js/calculators/engine-adapter.js?v=20261020extension42"></script>
