@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "src": "video-01.mp4",
+      "preview": "preview-01.mp4",
+      "thumb": "thumb-01.webp",
+      "width": 720,
+      "height": 1278,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Видео · Три ошибки перед первой вахтой"
+    },
+    {
+      "src": "video-02.mp4",
+      "preview": "preview-02.mp4",
+      "thumb": "thumb-02.webp",
+      "width": 720,
+      "height": 1280,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Видео · Когда предложили поехать на вахту вместе"
+    },
+    {
+      "src": "video-03.mp4",
+      "preview": "preview-03.mp4",
+      "thumb": "thumb-03.webp",
+      "width": 720,
+      "height": 1280,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Видео · Интервью"
+    },
+    {
+      "src": "video-04.mp4",
+      "preview": "preview-04.mp4",
+      "thumb": "thumb-04.webp",
+      "width": 720,
+      "height": 1280,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Видео · Из офиса «Альфа-Стафф»"
+    },
+    {
+      "src": "video-05.mp4",
+      "preview": "preview-05.mp4",
+      "thumb": "thumb-05.webp",
+      "width": 720,
+      "height": 1278,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Видео · Как подбираем вакансии"
+    },
+    {
+      "src": "video-06.mp4",
+      "preview": "preview-06.mp4",
+      "thumb": "thumb-06.webp",
+      "width": 720,
+      "height": 1280,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Видео · Работа на складе"
+    }
+  ]
+}

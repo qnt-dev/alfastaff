@@ -665,91 +665,6 @@
   window.addEventListener('resize', heroLayout);
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { requestAnimationFrame(heroLayout); });
 
-  /* ---------- образец выплаты: акт по итогам вахты ----------
-     Объекты сменяются сами (раз в 7 с, пока блок на экране и курсор не над ним), стрелки — вручную.
-     Только объекты, по которым есть акт (AS.DOCS.acts). */
-  (function docs() {
-    var root = $('[data-docs]');
-    if (!root || !AS.DOCS) return;
-    var D = AS.DOCS, ids = D.order.filter(function (id) { return D.acts[id] && AS.OBJECTS.some(function (o) { return o.id === id; }); });
-    var pair = $('[data-docs-pair]', root), q = function (k) { return $('[data-doc="' + k + '"]', root); };
-    var cur = 0, timer = 0, startT = 0, DUR = 7000, inView = false, hover = false;
-    function money(n, frac) {
-      var v = Math.abs(n), i = Math.floor(v + 1e-9), f = Math.round((v - i) * 100);
-      if (f === 100) { i++; f = 0; }
-      return fmt(i).replace(/ /g, ' ') + (frac === false ? '' : ',' + String(f).padStart(2, '0'));
-    }
-    function obj(id) { return AS.OBJECTS.filter(function (o) { return o.id === id; })[0]; }
-    function days(n) { return n + ' ' + AS.plural(n, 'день', 'дня', 'дней'); }
-    function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
-    function render(i) {
-      var id = ids[i], o = obj(id), act = D.acts[id];
-      q('none').hidden = !!act;
-      q('act').hidden = !act;
-      if (act) {
-        var total = act.lines.reduce(function (sum, l) { return sum + l[3]; }, 0);
-        q('actno').textContent = act.no; q('actdate').textContent = act.date;
-        q('actobj').textContent = o.name;
-        q('period').textContent = act.from + ' – ' + act.to + ' · ' + days(act.days);
-        q('lines').innerHTML = act.lines.map(function (l) {
-          var qty = l[1] ? fmt(l[1]) + ' × ' + String(l[2]).replace('.', ',') : '—';
-          return '<tr data-print><td>' + esc(l[0]) + '</td><td>' + qty + '</td><td>' + money(l[3]) + '</td></tr>';
-        }).join('');
-        q('total').textContent = money(total);
-        var n = Math.round(act.adv / 3249);
-        q('advn').textContent = n * 3249 === act.adv ? '· ' + n + ' × 3 249 ₽' : '';
-        q('adv').textContent = '− ' + money(act.adv);
-        q('pay').textContent = money(total - act.adv) + ' ₽';
-      }
-      q('idx').textContent = String(i + 1).padStart(2, '0');
-      q('count').textContent = String(ids.length).padStart(2, '0');
-      q('name').textContent = o.name;
-    }
-    // высота пары — по самому длинному объекту, чтобы при смене ничего не прыгало
-    function fitHeight() {
-      pair.style.minHeight = '';
-      $$('.doc', pair).forEach(function (d) { d.style.minHeight = ''; });
-      var max = 0;
-      pair.classList.add('is-measure');
-      ids.forEach(function (id, i) { render(i); $$('.doc', pair).forEach(function (d) { max = Math.max(max, d.offsetHeight); }); });
-      pair.classList.remove('is-measure');
-      $$('.doc', pair).forEach(function (d) { d.style.minHeight = max + 'px'; });
-      render(cur);
-    }
-    function show(i) {
-      cur = (i + ids.length) % ids.length;
-      pair.classList.add('is-swap');
-      setTimeout(function () {
-        render(cur);
-        pair.classList.remove('is-swap');
-        if (!reduce) $$('[data-print]', pair).forEach(function (el, k) {
-          el.classList.remove('is-print'); void el.offsetWidth;
-          el.style.animationDelay = (k * 0.035).toFixed(3) + 's'; el.classList.add('is-print');
-        });
-      }, 180);
-      startT = performance.now();
-    }
-    $('[data-doc-prev]', root).addEventListener('click', function () { show(cur - 1); });
-    $('[data-doc-next]', root).addEventListener('click', function () { show(cur + 1); });
-    root.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hover = true; });
-    root.addEventListener('pointerleave', function () { hover = false; });
-    new IntersectionObserver(function (es) { inView = es[0].isIntersecting; if (inView) root.classList.add('is-in'); }, { threshold: 0.25 }).observe(root);
-    var prog = q('progress'), paused = 0;
-    (function tick(now) {
-      requestAnimationFrame(tick);
-      if (!inView || hover || document.hidden || reduce) { if (!paused) paused = now; return; }
-      if (paused) { startT += now - paused; paused = 0; }
-      var p = (now - startT) / DUR;
-      prog.style.transform = 'scaleX(' + Math.min(1, p).toFixed(3) + ')';
-      if (p >= 1) show(cur + 1);
-    })(performance.now());
-    startT = performance.now();
-    (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(fitHeight);
-    var fitT = 0;
-    window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(fitHeight, 200); });
-    render(0);
-  })();
-
   /* ---------- шаги карточками: «Как проходит вахта» и «Услуги для бизнеса» ----------
      Карточка — вкладка шага: нажатие (или стрелки) открывает подробности; с мышью и пока шаги не трогали, они сменяются
      сами каждые 9 с (полоска на карточке), курсор над секцией — пауза. Анимация шага — фигура из точек (AS.Morph). */
@@ -1022,7 +937,7 @@
   window.addEventListener('resize', fitMapSphere);
   if ('ResizeObserver' in window && $('.objects__stage')) new ResizeObserver(fitMapSphere).observe($('.objects__stage'));
 
-  /* ---------- бенто: часы смен (московское время) ----------
+  /* ---------- бенто: часы смен ----------
      Смена 12 часов, но на одних объектах она с 8 до 8, на других — с 9 до 9. Граница дня и ночи на кольце
      переезжает между 8 и 9 (3 с стоит, 1 с едет), в подписи подсвечивается вариант, который сейчас на кольце,
      у циферблата — его часы начала. Без анимации (prefers-reduced-motion) — кольцо с 8 до 8, оба варианта в подписи. */
@@ -1059,20 +974,6 @@
         ring(s); mark(s < 0.5 ? 0 : 1);
       })(t0);
     }
-    var hand = $('.clock__hand', svg), foot = $('.b-card--clock .b-card__foot');
-    var base = foot.textContent;
-    function now() {
-      var d = new Date(), utc = d.getTime() + d.getTimezoneOffset() * 60000, m = new Date(utc + 3 * 3600000);
-      var hours = m.getHours() + m.getMinutes() / 60, hm = String(m.getHours()).padStart(2, '0') + ':' + String(m.getMinutes()).padStart(2, '0');
-      hand.style.transform = 'rotate(' + (hours / 24 * 360) + 'deg)';
-      // с 8 до 9 и с 20 до 21 — пересменка: где смена с 8, уже другая, где с 9 — ещё прежняя
-      var accent = function (t, on) { return '<span style="color:' + (on ? 'var(--accent)' : '#fff') + ';opacity:1">' + t + '</span>'; }, what;
-      if (hours >= 8 && hours < 9) what = 'пересменка: где смена с 8 — уже ' + accent('день', true) + ', где с 9 — ещё ночь';
-      else if (hours >= 20 && hours < 21) what = 'пересменка: где смена с 8 — уже ' + accent('ночь', false) + ', где с 9 — ещё день';
-      else what = 'идёт ' + (hours >= 9 && hours < 20 ? accent('дневная смена', true) : accent('ночная смена', false));
-      foot.innerHTML = 'Сейчас в Москве ' + hm + ' — ' + what + '<br>' + base;
-    }
-    now(); setInterval(now, 30000);
   })();
 
   // люди: 9 из 10 возвращаются

@@ -12,9 +12,10 @@
   <meta property="og:description" content="Склады и производства в Москве и регионах. Жильё бесплатно, аванс после первых 7 смен, оформление в день обращения.">
   <meta property="og:image" content="assets/brandbook/social-preview.png">
   <link rel="stylesheet" href="css/fonts.css?v=20261005branding-only">
-  <link rel="stylesheet" href="css/style-company.css?v=20261101-maquette-clean1">
+  <link rel="stylesheet" href="css/style-company.css?v=20261130-stats4">
   <link rel="stylesheet" href="css/company.css?v=20261013a">
-  <link rel="stylesheet" href="css/object-orbit.css?v=20261127-1">
+  <link rel="stylesheet" href="css/object-orbit.css?v=20261129-leader1">
+  <link rel="stylesheet" href="css/payslip-sphere.css?v=20261130-sphere-video1">
   <link rel="stylesheet" href="css/calculators/ui-base.css?v=20261020business38">
 <link rel="stylesheet" href="css/calc-views.css?v=20261020opening43">
 <link rel="stylesheet" href="css/calculators/goal.css?v=20261029-rf6">
@@ -174,7 +175,12 @@
               <div class="sphere-background"></div>
               <div class="sphere-highlight"></div>
               <canvas class="sphere-canvas" aria-label="Сфера объектов: наведите на светящуюся точку, чтобы увидеть склад" role="img"></canvas>
-              <svg class="sphere-leader" aria-hidden="true"><path d="" /></svg>
+              <svg class="sphere-leader" aria-hidden="true">
+                <path class="sphere-leader__line" d="" />
+                <g class="sphere-point-focus">
+                  <path class="sphere-point-focus__trace" d="" />
+                </g>
+              </svg>
               <div class="sphere-card" aria-hidden="true">
                 <div class="sc-head">
                   <span class="sc-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12" /><path d="M9 21v-6h6v6" /></svg></span>
@@ -225,53 +231,6 @@
           <h2 class="manifesto__quote" id="manifesto-title" data-words>Вахту срывают не склады, а мелочи вокруг неё: билет, заселение, первая выплата. Мы закрываем каждую мелочь заранее — поэтому девять из десяти сотрудников возвращаются к нам снова.</h2>
         </div>
 
-        <div class="docs reveal" data-docs aria-label="Образец акта по итогам вахты: начислено, авансы и сколько к выплате">
-          <p class="docs__cap mono">Выплата по итогам вахты</p>
-          <div class="docs__pair" data-docs-pair>
-            <article class="doc doc--act is-on" aria-label="Образец: акт по итогам вахты">
-              <span class="doc__sample">Образец</span>
-              <svg class="doc__wm" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark-outline" /></svg>
-              <header class="doc__head">
-                <svg class="doc__mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#mark-sm" /></svg>
-                <span class="doc__brand">Альфа-Стафф</span>
-              </header>
-              <div class="doc__body" data-doc="act">
-                <h3 class="doc__title" data-print>Акт № <span data-doc="actno">48</span> от <span data-doc="actdate">08.09.2026</span></h3>
-                <dl class="doc__meta">
-                  <div><dt>Исполнитель</dt><dd>Иванов Иван Иванович</dd></div>
-                  <div><dt>Объект</dt><dd data-doc="actobj" data-print>Яндекс.Склад Тарный</dd></div>
-                  <div><dt>Период</dt><dd data-doc="period" data-print>03.08.26 – 07.09.26 · 32 дня</dd></div>
-                </dl>
-                <table class="doc__table">
-                  <thead><tr><th>Услуга</th><th>Кол-во × ставка</th><th>Сумма, ₽</th></tr></thead>
-                  <tbody data-doc="lines"></tbody>
-                </table>
-                <dl class="doc__sum">
-                  <div><dt>Начислено</dt><dd data-doc="total" data-print>186 413,47</dd></div>
-                  <div><dt>Авансы <span data-doc="advn"></span></dt><dd data-doc="adv" data-print>− 6 498,00</dd></div>
-                </dl>
-                <div class="doc__pay"><span>Всего к выплате</span><b data-doc="pay" data-print>179 915,47 ₽</b></div>
-                <div class="doc__signoff">
-                  <div><span class="doc__role">Исполнитель</span><span class="doc__line"><svg class="ink-sign" viewBox="0 0 120 40" aria-hidden="true"><path d="M6 29c3-14 9-23 13-21 4 2-1 14-5 21m4-10c3-3 6-4 7-1 1 4-3 9-1 9 3 0 6-9 9-9 2 0 0 7 2 7 3 0 5-8 8-8 2 0 1 6 3 6 3 0 6-7 9-7s1 6 4 5c4-1 7-6 11-6 3 0 2 4 5 3 5-2 10-6 17-7" /><path d="M14 34c24-3 52-4 86-6" /></svg></span><small>Иванов И. И.</small></div>
-                  <div><span class="doc__role">Заказчик</span><span class="doc__line"><svg class="doc__stamp" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="stamp-ring" d="M50 50m-37 0a37 37 0 1 1 74 0a37 37 0 1 1 -74 0" /></defs><circle cx="50" cy="50" r="46" /><circle cx="50" cy="50" r="29" /><text><textPath href="#stamp-ring">ОБРАЗЕЦ • АЛЬФА-СТАФФ • ОБРАЗЕЦ • АЛЬФА-СТАФФ •</textPath></text><use href="#mark-outline" x="31" y="31" width="38" height="38" /></svg></span><small>Альфа-Стафф</small></div>
-                </div>
-                <p class="doc__foot">Услуги выполнены полностью и в срок. Претензий по объёму, качеству и срокам нет.</p>
-              </div>
-              <div class="doc__none" data-doc="none" hidden>
-                <p>Актов по этому объекту пока нет</p>
-                <span>Первые выплаты — по итогам первой вахты</span>
-              </div>
-            </article>
-          </div>
-          <div class="docs__bar">
-            <button type="button" class="docs__arrow" data-doc-prev aria-label="Предыдущий объект"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg></button>
-            <span class="docs__count"><b data-doc="idx">01</b> / <span data-doc="count">12</span></span>
-            <button type="button" class="docs__arrow" data-doc-next aria-label="Следующий объект"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" /></svg></button>
-            <span class="docs__progress" aria-hidden="true"><i data-doc="progress"></i></span>
-            <span class="docs__name" data-doc="name">Яндекс.Склад Тарный</span>
-          </div>
-        </div>
-
         <div class="manifesto__side">
           <p class="manifesto__note reveal">Мы начинаем не с вакансии, а с человека: откуда он едет, где будет жить и когда получит первые деньги. Тогда склад получает людей, которые дорабатывают вахту до конца.</p>
           <div class="sign reveal">
@@ -285,14 +244,13 @@
     <!-- ============ БЕНТО: ЦИФРЫ ============ -->
     <section class="bento" aria-label="Цифры и условия">
       <article class="b-card b-card--clock">
-        <div class="b-card__head"><span class="mono mono--dim">Смена</span><span class="b-card__title">12 часов<br>день или ночь</span></div>
-        <div class="clock" aria-hidden="true">
-          <svg viewBox="0 0 200 200">
+        <p class="b-card__head mono">Смена</p>
+        <div class="clock">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
             <circle class="clock__track" cx="100" cy="100" r="78" />
             <path class="clock__day" d="" />
             <path class="clock__night" d="" />
             <g class="clock__ticks"></g>
-            <line class="clock__hand" x1="100" y1="100" x2="100" y2="34" />
             <circle class="clock__hub" cx="100" cy="100" r="4" />
           </svg>
           <div class="clock__legend mono" data-clock-legend><span data-clock-v="0"><i class="d"></i>08:00–20:00<i class="n"></i>20:00–08:00</span><span data-clock-v="1"><i class="d"></i>09:00–21:00<i class="n"></i>21:00–09:00</span></div>
@@ -301,7 +259,7 @@
       </article>
 
       <article class="b-card b-card--pay">
-        <div class="b-card__head"><span class="mono mono--dim">Аванс</span><span class="b-card__title">Выплаты</span></div>
+        <p class="b-card__head mono">Аванс</p>
         <div class="b-card__num"><span data-count="3000" data-format="space" data-stat-count="advMin">3 000</span><span class="b-card__dash">–</span><span data-count="4000" data-format="space" data-stat-count="advMax">4 000</span><small>₽</small></div>
         <p class="mono mono--dim">после 7 смен или каждую неделю</p>
         <div class="weekbars" aria-hidden="true"><i style="--h:.42"></i><i style="--h:.5"></i><i style="--h:.46"></i><i style="--h:.55"></i><i class="final" style="--h:1"></i></div>
@@ -309,15 +267,19 @@
       </article>
 
       <article class="b-card b-card--statement">
-        <p class="b-card__big">Платим вовремя.<br><span>Без «завтра».</span></p>
-        <p class="mono mono--dim">Полный расчёт — на банковскую карту сразу после вахты</p>
-        <div class="pill-stat"><span class="pill-stat__dot" aria-hidden="true"></span><span class="mono">100% выплат без задержек</span></div>
+        <p class="b-card__head mono">Платим вовремя</p>
+        <div class="b-card__statement">
+          <p class="b-card__big">Без «завтра».</p>
+          <p class="mono mono--dim">Полный расчёт — на банковскую карту сразу после вахты</p>
+          <div class="pill-stat"><span class="pill-stat__dot" aria-hidden="true"></span><span class="mono">100% выплат без задержек</span></div>
+        </div>
       </article>
 
       <article class="b-card b-card--return">
-        <div class="b-card__head"><span class="mono mono--dim">Возвращаются</span><span class="b-card__title">Снова<br>к нам</span></div>
+        <p class="b-card__head mono">Возвращаются</p>
         <div class="people" aria-hidden="true"></div>
-        <div class="b-card__num b-card__num--sm"><span data-count="90">90</span><small>%</small><span class="mono mono--dim b-card__aside">сотрудников приходят на следующую вахту и приводят друзей</span></div>
+        <div class="b-card__num b-card__num--sm"><span data-count="90">90</span><small>%</small></div>
+        <p class="mono mono--dim b-card__aside">сотрудников приходят на следующую вахту и приводят друзей</p>
       </article>
     </section>
 
@@ -680,6 +642,74 @@
         </div>
       </div>
     </section>
+    <section class="payslip-section" id="payslips" data-payslip-sphere
+             data-manifest="assets/img/payslips/manifest-mixed.json"
+             data-hostel-manifest="assets/img/hostels/manifest.json"
+             data-video-manifest="assets/video/shift-gallery/manifest.json" aria-labelledby="payslips-title">
+      <div class="payslip-section__layout">
+        <div class="payslip-section__intro">
+          <h2 class="payslip-section__title" id="payslips-title">Выплаты и проживание</h2>
+          <p class="payslip-section__copy">Поверните сферу и выберите фото хостела, видео о вахте или расчётный листок.</p>
+        </div>
+        <div class="payslip-section__viewer">
+          <div class="payslip-section__stage" data-sphere-stage>
+            <canvas data-sphere-canvas tabindex="0" aria-label="Сфера с расчётными листками, фото хостелов и видео о вахте. Перетащите, чтобы повернуть, или выберите карточку стрелками."></canvas>
+            <div data-sphere-overlay data-frame-mode="scene" hidden aria-hidden="true">
+              <div data-sphere-bbox>
+                <span class="payslip-section__frame-label payslip-section__frame-label--angle" data-sphere-angle></span>
+                <span class="payslip-section__frame-label payslip-section__frame-label--count" data-sphere-count></span>
+                <span class="payslip-section__frame-label payslip-section__frame-label--zoom">100%</span>
+              </div>
+              <span data-sphere-caption hidden></span>
+            </div>
+            <div data-sphere-fallback data-lenis-prevent hidden aria-label="Расчётные листки, фото хостелов и видео о вахте"></div>
+          </div>
+          <div class="payslip-section__tools">
+            <div class="payslip-section__controls" role="group" aria-label="Выбор карточки">
+              <button type="button" class="payslip-section__button" data-sphere-action="previous" aria-label="Предыдущая карточка" title="Предыдущая карточка">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
+              </button>
+              <button type="button" class="payslip-section__button" data-sphere-action="next" aria-label="Следующая карточка" title="Следующая карточка">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+              </button>
+            </div>
+            <div class="payslip-section__controls" role="group" aria-label="Настройки сферы">
+              <button type="button" class="payslip-section__button" data-sphere-action="reset" aria-label="Сбросить вид" title="Сбросить вид">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5v4h4m-4-.1a6.5 6.5 0 1 1 .7 5" /></svg>
+              </button>
+              <button type="button" class="payslip-section__button" data-sphere-action="sound" aria-pressed="true" aria-label="Звук" title="Звук">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8h3l3.5-3v10l-3.5-3h-3zm9-1a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" /></svg>
+              </button>
+            </div>
+            <span class="payslip-section__status" data-sphere-status role="status"></span>
+          </div>
+        </div>
+      </div>
+      <dialog class="payslip-reader" data-sphere-reader aria-labelledby="payslip-reader-title">
+        <div class="payslip-reader__bar">
+          <h3 class="payslip-reader__title" id="payslip-reader-title" data-reader-title aria-live="polite"></h3>
+          <div class="payslip-reader__actions" role="group" aria-label="Просмотр карточек">
+            <button type="button" class="payslip-section__button" data-reader-action="previous" aria-label="Предыдущая карточка" title="Предыдущая карточка">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
+            </button>
+            <button type="button" class="payslip-section__button" data-reader-action="next" aria-label="Следующая карточка" title="Следующая карточка">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+            </button>
+            <button type="button" class="payslip-reader__zoom" data-reader-action="zoom" aria-pressed="false">Увеличить</button>
+            <a class="payslip-reader__source" data-reader-source target="_blank" rel="noopener">Полный файл <span aria-hidden="true">↗</span></a>
+          </div>
+          <button type="button" class="payslip-section__button payslip-reader__close" data-reader-action="close" aria-label="Закрыть просмотр" title="Закрыть просмотр" autofocus>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+          </button>
+        </div>
+        <div class="payslip-reader__scroll" data-reader-scroll data-lenis-prevent tabindex="0" aria-label="Карточка в полном размере">
+          <div class="payslip-reader__media" data-reader-media>
+            <img data-reader-image alt="" decoding="async">
+            <video data-reader-video controls playsinline preload="none" hidden></video>
+          </div>
+        </div>
+      </dialog>
+    </section>
   </main>
 
   <!-- ============ КАЛЬКУЛЯТОР — окно (js/calc-modal.js); открывается кнопкой в кармашке первого экрана.
@@ -944,15 +974,16 @@
   <script src="assets/vendor/lenis.min.js"></script>
   <script src="assets/vendor/three.min.js"></script>
   <script src="js/objects.js?v=20261029-geo1"></script>
-  <script src="js/data.js?v=20261028a"></script>
-  <script src="js/sphere-company.js?v=20261127-orbit1"></script>
+  <script src="js/data.js?v=20261129-payslips1"></script>
+  <script src="js/sphere-company.js?v=20261129-hover1"></script>
   <script src="js/morph-company.js?v=20261028a"></script>
   <script src="js/roads.js?v=20261019a"></script>
   <script src="js/places.js?v=20261024b"></script>
   <script src="js/maps-menu.js?v=20261025a"></script>
-  <script src="js/object-orbit-scene.js?v=20261127-1"></script>
-  <script src="js/object-orbit.js?v=20261127-1"></script>
-  <script src="js/main.js?v=20261127-orbit1"></script>
+  <script src="js/object-orbit-scene.js?v=20261129-orbit-all2"></script>
+  <script src="js/object-orbit.js?v=20261129-orbit-all2"></script>
+  <script src="js/main.js?v=20261130-stats2"></script>
+  <script src="js/payslip-sphere.js?v=20261130-sphere-video2" defer></script>
   <script src="js/calc-data.js?v=20261028a"></script>
   <script src="js/calc-modal.js?v=20261028a"></script>
   <script src="js/calculators/engine-adapter.js?v=20261020extension42"></script>

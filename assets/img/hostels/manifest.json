@@ -1,0 +1,355 @@
+{
+  "items": [
+    {
+      "src": "photo-01.webp",
+      "thumb": "thumb-01.webp",
+      "width": 1024,
+      "height": 768,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · FM Logistic Ступино / Лемана Про Юг"
+    },
+    {
+      "src": "photo-02.webp",
+      "thumb": "thumb-02.webp",
+      "width": 1280,
+      "height": 964,
+      "thumbWidth": 512,
+      "thumbHeight": 386,
+      "caption": "Хостел · Яндекс Маркет Кувекино"
+    },
+    {
+      "src": "photo-03.webp",
+      "thumb": "thumb-03.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · Major"
+    },
+    {
+      "src": "photo-04.webp",
+      "thumb": "thumb-04.webp",
+      "width": 900,
+      "height": 1600,
+      "thumbWidth": 288,
+      "thumbHeight": 512,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 3"
+    },
+    {
+      "src": "photo-05.webp",
+      "thumb": "thumb-05.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-06.webp",
+      "thumb": "thumb-06.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-07.webp",
+      "thumb": "thumb-07.webp",
+      "width": 1600,
+      "height": 900,
+      "thumbWidth": 512,
+      "thumbHeight": 288,
+      "caption": "Хостел · СЦ возвратов"
+    },
+    {
+      "src": "photo-08.webp",
+      "thumb": "thumb-08.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · Лемана Про Север"
+    },
+    {
+      "src": "photo-09.webp",
+      "thumb": "thumb-09.webp",
+      "width": 964,
+      "height": 1280,
+      "thumbWidth": 386,
+      "thumbHeight": 512,
+      "caption": "Хостел · Яндекс Маркет Кувекино"
+    },
+    {
+      "src": "photo-10.webp",
+      "thumb": "thumb-10.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · Major"
+    },
+    {
+      "src": "photo-11.webp",
+      "thumb": "thumb-11.webp",
+      "width": 1600,
+      "height": 900,
+      "thumbWidth": 512,
+      "thumbHeight": 288,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 3"
+    },
+    {
+      "src": "photo-12.webp",
+      "thumb": "thumb-12.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-13.webp",
+      "thumb": "thumb-13.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-14.webp",
+      "thumb": "thumb-14.webp",
+      "width": 1280,
+      "height": 720,
+      "thumbWidth": 512,
+      "thumbHeight": 288,
+      "caption": "Хостел · СЦ возвратов"
+    },
+    {
+      "src": "photo-15.webp",
+      "thumb": "thumb-15.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · Лемана Про Север"
+    },
+    {
+      "src": "photo-16.webp",
+      "thumb": "thumb-16.webp",
+      "width": 964,
+      "height": 1280,
+      "thumbWidth": 386,
+      "thumbHeight": 512,
+      "caption": "Хостел · Яндекс Маркет Кувекино"
+    },
+    {
+      "src": "photo-17.webp",
+      "thumb": "thumb-17.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · Major"
+    },
+    {
+      "src": "photo-18.webp",
+      "thumb": "thumb-18.webp",
+      "width": 1600,
+      "height": 900,
+      "thumbWidth": 512,
+      "thumbHeight": 288,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 3"
+    },
+    {
+      "src": "photo-19.webp",
+      "thumb": "thumb-19.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-20.webp",
+      "thumb": "thumb-20.webp",
+      "width": 1466,
+      "height": 1600,
+      "thumbWidth": 469,
+      "thumbHeight": 512,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-21.webp",
+      "thumb": "thumb-21.webp",
+      "width": 1280,
+      "height": 720,
+      "thumbWidth": 512,
+      "thumbHeight": 288,
+      "caption": "Хостел · СЦ возвратов"
+    },
+    {
+      "src": "photo-22.webp",
+      "thumb": "thumb-22.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · Лемана Про Север"
+    },
+    {
+      "src": "photo-23.webp",
+      "thumb": "thumb-23.webp",
+      "width": 1077,
+      "height": 1600,
+      "thumbWidth": 345,
+      "thumbHeight": 512,
+      "caption": "Хостел · Major"
+    },
+    {
+      "src": "photo-24.webp",
+      "thumb": "thumb-24.webp",
+      "width": 1600,
+      "height": 900,
+      "thumbWidth": 512,
+      "thumbHeight": 288,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 3"
+    },
+    {
+      "src": "photo-25.webp",
+      "thumb": "thumb-25.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-26.webp",
+      "thumb": "thumb-26.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-27.webp",
+      "thumb": "thumb-27.webp",
+      "width": 1280,
+      "height": 960,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · СЦ возвратов"
+    },
+    {
+      "src": "photo-28.webp",
+      "thumb": "thumb-28.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · Лемана Про Север"
+    },
+    {
+      "src": "photo-29.webp",
+      "thumb": "thumb-29.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · Major"
+    },
+    {
+      "src": "photo-30.webp",
+      "thumb": "thumb-30.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-31.webp",
+      "thumb": "thumb-31.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-32.webp",
+      "thumb": "thumb-32.webp",
+      "width": 960,
+      "height": 1280,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · СЦ возвратов"
+    },
+    {
+      "src": "photo-33.webp",
+      "thumb": "thumb-33.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · Лемана Про Север"
+    },
+    {
+      "src": "photo-34.webp",
+      "thumb": "thumb-34.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-35.webp",
+      "thumb": "thumb-35.webp",
+      "width": 1200,
+      "height": 1600,
+      "thumbWidth": 384,
+      "thumbHeight": 512,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-36.webp",
+      "thumb": "thumb-36.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · Лемана Про Север"
+    },
+    {
+      "src": "photo-37.webp",
+      "thumb": "thumb-37.webp",
+      "width": 1400,
+      "height": 1000,
+      "thumbWidth": 512,
+      "thumbHeight": 366,
+      "caption": "Хостел · FM Logistic Чехов, Производственная, 4"
+    },
+    {
+      "src": "photo-38.webp",
+      "thumb": "thumb-38.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · FM Logistic Электроугли"
+    },
+    {
+      "src": "photo-39.webp",
+      "thumb": "thumb-39.webp",
+      "width": 1600,
+      "height": 1200,
+      "thumbWidth": 512,
+      "thumbHeight": 384,
+      "caption": "Хостел · FM Logistic Электроугли"
+    }
+  ]
+}

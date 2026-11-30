@@ -40,6 +40,92 @@
     }
     return hit;
   }
+  function distanceToSegment(p, a, b) {
+    var dx=b[0]-a[0], dy=b[1]-a[1], length=dx*dx+dy*dy;
+    var t=length ? Math.min(1, Math.max(0, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length)) : 0;
+    return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dy);
+  }
+  function longestRoofEdge(polygon) {
+    var longest=0, angle=0;
+    polygon.forEach(function (p, i) {
+      var q=polygon[(i+1)%polygon.length], dx=q[0]-p[0], dy=q[1]-p[1], length=Math.hypot(dx,dy);
+      if (length>longest) { longest=length; angle=Math.atan2(dy,dx); }
+    });
+    return angle;
+  }
+  function roofFrame(polygon) {
+    var angle=longestRoofEdge(polygon), cos=Math.cos(angle), sin=Math.sin(angle);
+    function toRoof(p) { return [p[0]*cos+p[1]*sin, p[1]*cos-p[0]*sin]; }
+    function toMap(p) { return [p[0]*cos-p[1]*sin, p[0]*sin+p[1]*cos]; }
+    var points=polygon.map(toRoof), us=points.map(function (p) { return p[0]; }), vs=points.map(function (p) { return p[1]; });
+    var minV=Math.min.apply(null,vs);
+    return { angle:angle, points:points, toRoof:toRoof, toMap:toMap, minV:minV,
+      spanU:Math.max.apply(null,us)-Math.min.apply(null,us), spanV:Math.max.apply(null,vs)-minV };
+  }
+  function roofSamples(frame) {
+    var polygon=frame.points, points=[];
+    // Sampling each covered strip separately keeps points inside concave and narrow roofs.
+    for (var row=1; row<8; row++) {
+      var v=frame.minV+frame.spanV*row/8, crossings=[];
+      polygon.forEach(function (p, i) {
+        var q=polygon[(i+1)%polygon.length];
+        if ((p[1]>v)!==(q[1]>v)) crossings.push(p[0]+(q[0]-p[0])*(v-p[1])/(q[1]-p[1]));
+      });
+      crossings.sort(function (a, b) { return a-b; });
+      for (var i=0; i+1<crossings.length; i+=2) {
+        for (var col=1; col<12; col++) points.push([crossings[i]+(crossings[i+1]-crossings[i])*col/12, v]);
+      }
+    }
+    return points;
+  }
+  function roofCalloutPoints(polygon) {
+    var frame=roofFrame(polygon);
+    var samples=roofSamples(frame).map(function (p) {
+      return { p:frame.toMap(p), clearance:frame.points.reduce(function (best, a, i, ps) {
+        return Math.min(best,distanceToSegment(p,a,ps[(i+1)%ps.length]));
+      },Infinity) };
+    });
+    var setback=Math.min(14,Math.max.apply(null,samples.map(function (s) { return s.clearance; }))*.55);
+    var points=samples.filter(function (s) { return s.clearance>=setback; }).map(function (s) { return s.p; });
+    function distance(a, b) { return Math.hypot(a[0]-b[0],a[1]-b[1]); }
+    function bestPoint(score) { return points.reduce(function (best, p) { return score(p)>score(best) ? p : best; }); }
+    var left=bestPoint(function (p) { return -p[0]; });
+    var far=bestPoint(function (p) { return distance(p,left); });
+    var middle=bestPoint(function (p) { return Math.min(distance(p,left),distance(p,far)); });
+    return [left].concat([far,middle].sort(function (a, b) { return b[1]-a[1]; }));
+  }
+  function fitRoofMark(frame, center, ratio, limit) {
+    var polygon=frame.points, padding=Math.min(5,frame.spanV*.09);
+    function fits(p, width) {
+      var halfW=width/2+padding, halfH=width/ratio/2+padding;
+      var left=p[0]-halfW, right=p[0]+halfW, bottom=p[1]-halfH, top=p[1]+halfH;
+      // Any outline segment entering the rectangle can reveal a notch that corner tests miss.
+      return !polygon.some(function (a, i) {
+        var b=polygon[(i+1)%polygon.length], minX=Math.min(a[0],b[0]), maxX=Math.max(a[0],b[0]);
+        if (maxX<=left || minX>=right || Math.max(a[1],b[1])<=bottom || Math.min(a[1],b[1])>=top) return false;
+        if (a[0]===b[0]) return true;
+        var slope=(b[1]-a[1])/(b[0]-a[0]);
+        var nearY=a[1]+(Math.max(left,minX)-a[0])*slope, farY=a[1]+(Math.min(right,maxX)-a[0])*slope;
+        return Math.max(nearY,farY)>bottom && Math.min(nearY,farY)<top;
+      });
+    }
+    var point=frame.toRoof(center), width=Math.min(limit,frame.spanU*.72,frame.spanV*ratio*.78);
+    if (inside(point,polygon) && fits(point,width)) return { point:center, width:width };
+    var best={ point:point, width:0 };
+    var candidates=roofSamples(frame);
+    if (inside(point,polygon)) candidates.unshift(point);
+    candidates.forEach(function (p) {
+      if (fits(p,best.width)) {
+        var low=best.width, high=width;
+        for (var i=0; i<10; i++) {
+          var mid=(low+high)/2;
+          if (fits(p,mid)) low=mid; else high=mid;
+        }
+        if (low>best.width+.01) best={ point:p, width:low };
+      }
+    });
+    return { point:frame.toMap(best.point), width:best.width };
+  }
   function prepare(data, thumbnail) {
     if (!data || !data.origin || !data.warehouses || !data.warehouses[data.selectedWarehouse]) throw new Error('Missing object geometry');
     var warehouses = data.b.filter(function (b) { return b.wh; });
@@ -101,7 +187,7 @@
       g.fillStyle='#ced4df';model.green.forEach(function(p){polygon(p);g.fill();});g.fillStyle='#bac6d8';model.water.forEach(function(p){polygon(p);g.fill();});
       // Rectangular paving follows the warehouse axes. Seams need enough
       // contrast and width to survive texture filtering at the overview size.
-      var pavingAngle=0,pavingEdge=0;model.selected[0].p.forEach(function(p,i,ps){var q=ps[(i+1)%ps.length],dx=q[0]-p[0],dy=q[1]-p[1],length=Math.hypot(dx,dy);if(length>pavingEdge){pavingEdge=length;pavingAngle=Math.atan2(-dy,dx);}});
+      var pavingAngle=-longestRoofEdge(model.primary.p);
       g.save();g.translate(768,768);g.rotate(pavingAngle);g.strokeStyle='#adb6c599';g.lineWidth=1.4;
       for(var at=-1200;at<1200;at+=24*k){g.beginPath();g.moveTo(at,-1200);g.lineTo(at,1200);g.stroke();}
       for(var row=-1200;row<1200;row+=36*k){g.beginPath();g.moveTo(-1200,row);g.lineTo(1200,row);g.stroke();}g.restore();
@@ -113,19 +199,28 @@
     }
     function roofBrand(root,b,local){
       var meta=data.warehouses[b.warehouseId];if(!meta)return;
-      var ps=b.p,c=centroid(ps),longest=0,angle=0,shortest=Infinity;
-      ps.forEach(function(p,i){var q=ps[(i+1)%ps.length],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);shortest=Math.min(shortest,len);if(len>longest){longest=len;angle=Math.atan2(dy,dx);}});
-      var width=(b.warehouseId===data.selectedWarehouse?Math.min(140,longest*.72,shortest*.8):Math.min(90,longest*.48,shortest*.8))/100;
-      if (b.warehouseId === data.selectedWarehouse && b !== model.primary) return;
-      if (!model.sofyino && !inside([c.x,c.y], ps)) return;
+      var selected=b.warehouseId===data.selectedWarehouse;
+      if (selected && b!==model.primary) return;
+      var ps=b.p,c=centroid(ps),point=[c.x,c.y],angle,width;
+      if (model.sofyino) {
+        // Preserve the approved marks on Sofyino's two surveyed roof sectors.
+        var edges=ps.map(function (p,i) { var q=ps[(i+1)%ps.length]; return Math.hypot(q[0]-p[0],q[1]-p[1]); });
+        angle=longestRoofEdge(ps);
+        width=Math.min(selected?140:90,Math.max.apply(null,edges)*(selected ? .72 : .48),Math.min.apply(null,edges)*.8);
+      } else {
+        var frame=roofFrame(ps), placement=fitRoofMark(frame,point,meta.roofAspect,selected?140:90);
+        angle=frame.angle;point=placement.point;width=placement.width;
+      }
+      if (!(width>0)) return;
+      width/=100;
       var t=texture(new T.TextureLoader().load(new URL(meta.roofAsset,roofAssets).href));t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
-      var m=material(new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,opacity:b.warehouseId===data.selectedWarehouse?1:.65}));
-      var q=position([c.x,c.y],local),group=new T.Group();group.position.set(q[0],height(b)/100+.008,-q[1]);group.rotation.y=angle;root.add(group);
+      var m=material(new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,opacity:selected?1:.65}));
+      var q=position(point,local),group=new T.Group();group.position.set(q[0],height(b)/100+.008,-q[1]);group.rotation.y=angle;root.add(group);
       var logo=mesh(group,new T.PlaneGeometry(width,width/meta.roofAspect),m,0,0,0,false);logo.rotation.x=-Math.PI/2;
     }
     // Schematic roof construction adds architectural cues inside the measured
     // footprint. These are surface details, not surveyed rooftop equipment.
-    var roofFrame=standard('#313c4b'),roofGlass=standard('#7c8b9c',{roughness:.48,metalness:.08});
+    var skylightFrame=standard('#313c4b'),roofGlass=standard('#7c8b9c',{roughness:.48,metalness:.08});
     function roofDetails(root,b,local){
       var c=centroid(b.p),axis=[1,0],longest=0;
       b.p.forEach(function(p,i){var q=b.p[(i+1)%b.p.length],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);if(len>longest){longest=len;axis=[dx/len,dy/len];}});
@@ -133,7 +228,7 @@
       var spanU=Math.max.apply(null,us)-Math.min.apply(null,us),spanV=Math.max.apply(null,vs)-Math.min.apply(null,vs);
       if (b.p.length !== 4 || spanV < 28 || spanU < 35) return;
       var rows=Math.max(2,Math.floor(spanU/45)),count=rows*2;
-      var bases=new T.InstancedMesh(geometry(new T.BoxGeometry(.105,.012,.19)),roofFrame,count),tops=new T.InstancedMesh(geometry(new T.BoxGeometry(.085,.004,.165)),roofGlass,count),dummy=new T.Object3D(),at=0;
+      var bases=new T.InstancedMesh(geometry(new T.BoxGeometry(.105,.012,.19)),skylightFrame,count),tops=new T.InstancedMesh(geometry(new T.BoxGeometry(.085,.004,.165)),roofGlass,count),dummy=new T.Object3D(),at=0;
       [-1,1].forEach(function(sign){for(var i=0;i<rows;i++){var u=((i+.5)/rows-.5)*spanU*.75,v=sign*spanV*.31,p=[c.x+axis[0]*u+side[0]*v,c.y+axis[1]*u+side[1]*v],q=position(p,local);dummy.position.set(q[0],height(b)/100+.008,-q[1]);dummy.rotation.y=Math.atan2(side[1],side[0]);dummy.updateMatrix();bases.setMatrixAt(at,dummy.matrix);dummy.position.y+=.009;dummy.updateMatrix();tops.setMatrixAt(at,dummy.matrix);at++;}});
       bases.castShadow=true;bases.receiveShadow=tops.receiveShadow=true;root.add(bases,tops);
     }
@@ -154,7 +249,7 @@
     if (!thumbnail) {
     var selectedRoof=pulse(roof),selectedWall=pulse(wall);
     var scene=new T.Scene(),root=new T.Group(),buildings=new T.Group();scene.add(root);root.add(buildings);lights(scene,Math.max(5, radius*1.38));
-    mesh(root,new T.CylinderGeometry(radius,radius-.025,.22,144),standard('#c9ced9'),0,-.12,0,false);
+    var plate=mesh(root,new T.CylinderGeometry(radius,radius-.025,.22,144),standard('#c9ced9'),0,-.12,0,false);
     var floor=mesh(root,new T.CircleGeometry(radius-.002,144),standard('#ffffff',{map:terrain(),roughness:1}),0,-.003,0,false);floor.rotation.x=-Math.PI/2;
     var ordinary=[];model.buildings.forEach(function(b){if(!b.wh){ordinary.push(extrude(b));return;}
       var selected=b.warehouseId===data.selectedWarehouse;
@@ -170,10 +265,7 @@
       var p = [center.x + Math.cos(angle) * distance, center.y + Math.sin(angle) * distance];
       if (model.buildings.some(function (b) { return inside(p, b.p); }) || model.water.some(function (b) { return inside(p, b); })) continue;
       if (model.displayRoads.some(function (road) { return road.p.some(function (a, j) {
-        var b = road.p[j + 1]; if (!b) return false;
-        var dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy;
-        var t = len ? Math.min(1, Math.max(0, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len)) : 0;
-        return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dy) < road.w/2 + 12;
+        var b = road.p[j + 1]; return b && distanceToSegment(p,a,b)<road.w/2+12;
       }); })) continue;
       treeSites.push(p);
     }
@@ -188,7 +280,20 @@
     });
     trunks.castShadow=crowns.castShadow=true;trunks.receiveShadow=crowns.receiveShadow=true;buildings.add(trunks,crowns);
     var sweepXs=model.selected.reduce(function(all,b){return all.concat(b.p.map(function(p){return(p[0]-center.x)/100;}));},[]);
-    return {scene:scene,root:root,buildings:buildings,radius:radius,sweep:[Math.min.apply(null,sweepXs)-.5,Math.max.apply(null,sweepXs)+.5]};
+    var footprint=model.primary.p, roofPoints;
+    if (model.sofyino) {
+      var roofCenter=centroid(footprint);
+      roofPoints=[0,1,footprint.length-1].map(function (index) {
+        return [T.MathUtils.lerp(roofCenter.x,footprint[index][0],.58),T.MathUtils.lerp(roofCenter.y,footprint[index][1],.58)];
+      });
+    } else {
+      roofPoints=roofCalloutPoints(footprint);
+    }
+    var roofAnchors=roofPoints.map(function (p) {
+      var point=position(p);
+      return new T.Vector3(point[0], height(model.primary) / 100 + .014, -point[1]);
+    });
+    return {scene:scene,root:root,buildings:buildings,plate:plate,floor:floor,radius:radius,roofAnchors:roofAnchors,sweep:[Math.min.apply(null,sweepXs)-.5,Math.max.apply(null,sweepXs)+.5]};
     }
     var selectedCenter=centroid(model.primary.p);
     var miniScene=new T.Scene(),miniRoot=new T.Group();miniScene.add(miniRoot);lights(miniScene,4);
@@ -210,8 +315,7 @@
     miniTrunk.castShadow=miniCrown.castShadow=true;miniTrunk.receiveShadow=miniCrown.receiveShadow=true;miniTree.add(miniTrunk,miniCrown);
     function thumbnailPaving(){
       var c=document.createElement('canvas');c.width=c.height=1024;
-      var g=c.getContext('2d'),k=1024/4.8,ps=b.p,angle=0,longest=0;
-      ps.forEach(function(p,i){var q=ps[(i+1)%ps.length],dx=q[0]-p[0],dy=q[1]-p[1],length=Math.hypot(dx,dy);if(length>longest){longest=length;angle=Math.atan2(-dy,dx);}});
+      var g=c.getContext('2d'),k=1024/4.8,ps=b.p,angle=-longestRoofEdge(ps);
       // Match the overview's 24 x 36 metre paving, in the model's ground plane.
       g.save();g.translate(512,512);g.rotate(angle);g.strokeStyle='#a1acbd';g.lineWidth=2.1;
       for(var x=-760;x<760;x+=.24*k){g.beginPath();g.moveTo(x,-760);g.lineTo(x,760);g.stroke();}

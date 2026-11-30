@@ -13,12 +13,14 @@
   var state = 'card', turn = 0, miniTurn = .55, rotating = !reduced, drag = null;
   var rotationSpeed = .07;
   var rotationDirection = 1;
-  var lastFrame = 0, lastMini = 0, lastMain = 0, disposed = false;
+  var lastFrame = 0, lastMini = 0, lastMain = 0, lastShadow = 0, disposed = false;
   var transition = null, animations = [], serial = 0, lastFocus = null, pendingCalculation = false;
   var previousOverflow = '', background = [], sphereWasVisible = true, sphereWasPaused = false, lenisWasStopped = false;
   var miniResources = [], mainResources = [], sharedSweep = { value: -10 }, sweepFrom = -5, sweepTo = 1;
   var modelProgress = 0, miniRenderer, bigRenderer, miniScene, bigScene, miniCamera, bigCamera;
   var buildingsRoot, mainSize = [0, 0], miniRendered = false, dirty = true;
+  var markerOrigin = null, markerSurface = null, markerRim = null;
+  var roofAnchors = null, hud = null;
   var viewDistance = 22, mapRadius = 0;
   var viewElevation = 39 * Math.PI / 180;
   var dataRequest = null, miniRequested = false, openingData = null, noWebGL = !T || !AS.ObjectOrbitScene;
@@ -38,8 +40,9 @@
   var openButton = document.createElement('button'); openButton.type = 'button'; openButton.className = 'orbit-card__open';
   openButton.setAttribute('aria-haspopup', 'dialog');
   openButton.innerHTML = '<span class="orbit-model-entry__caption">Условия работы<i aria-hidden="true"></i></span>';
-  var recruitment = document.createElement('p'); recruitment.className = 'orbit-card__recruitment';
-  var recruitmentText = document.createElement('strong'); recruitment.append(recruitmentText); details.append(recruitment, openButton);
+  var previewRoles = document.createElement('ul'); previewRoles.className = 'orbit-card__roles';
+  previewRoles.setAttribute('aria-label', 'Должности');
+  details.append(previewRoles, openButton);
   ['pointerdown', 'pointerup'].forEach(function (type) { openButton.addEventListener(type, function (event) { event.stopPropagation(); }); });
   openButton.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); open(); });
 
@@ -54,7 +57,8 @@
     + '<div class="orbit-info__conditions">'
     + '<div class="orbit-info__rate"><strong></strong><span>за смену</span></div>'
     + '<div class="orbit-info__shift-summary"><div class="orbit-shift-dial"><strong></strong><span>смена</span></div>'
-    + '<dl class="orbit-info__shift-hours"></dl></div><dl class="orbit-info__facts"></dl></div>'
+    + '<dl class="orbit-info__shift-hours"></dl><p class="orbit-info__shift-note" hidden>Время начала и конца смены уточнит менеджер</p></div>'
+    + '<dl class="orbit-info__facts"></dl></div>'
     + '<dl class="orbit-info__jobs"><dt>Должности</dt><dd><ul class="orbit-info__roles"></ul></dd></dl>'
     + '<button type="button" class="orbit-info__calculate" aria-haspopup="dialog">Калькулятор <span aria-hidden="true">↗</span></button>'
     + '<a class="orbit-info__more orbit-info__details-link">Все условия объекта <span aria-hidden="true">↗</span></a></aside>'
@@ -79,6 +83,17 @@
     'Сортировщик': '<path d="M4 5h6v5H4zm10 0h6v5h-6zM4 14h6v5H4zm10 0h6v5h-6z"/>',
     'Грузчик': '<path d="M4 4h3v13h12M9 6h7v9H9zm10 11v3h-5"/><circle cx="8" cy="19" r="2"/>'
   };
+  function roleItem(job, name) {
+    var item = document.createElement('li');
+    var icon = rolePaths[job] || '<path d="M7 7V5h10v2M4 8h16v11H4zm0 5h16m-9-1h2v3h-2z"/>';
+    item.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg>';
+    item.append(document.createTextNode(name));
+    return item;
+  }
+  function compactRole(job) { return job === 'ВВШ' ? 'Водитель штабелёра' : job; }
+  function minimumTerm() {
+    return 'от ' + object.minShifts + ' ' + AS.plural(object.minShifts, 'смены', 'смен', 'смен');
+  }
   function renderInformation(meta) {
     var brand = info.querySelector('.orbit-info__brand');
     var brandImage = brand.querySelector('img'), brandName = brand.querySelector('span');
@@ -93,7 +108,7 @@
     brandImage.alt = company;
     brandName.textContent = company;
     info.querySelector('#orbit-title').textContent = title;
-    sceneEl.setAttribute('aria-label', 'Круглый 3D-макет. ' + object.short + '. Стрелки влево и вправо поворачивают макет.');
+    sceneEl.setAttribute('aria-label', 'Круглый 3D-макет. ' + object.short + '. Стрелки влево и вправо поворачивают макет. Вахта ' + minimumTerm() + '.');
     info.querySelector('.orbit-info__address').textContent = meta && meta.address || object.address || object.location;
     sceneNote.textContent = meta && meta.geometrySource === 'existing-project-manual-footprint'
       ? 'Контуры по карте и спутниковому снимку. Дороги стилизованы, высота зданий увеличена.'
@@ -108,29 +123,37 @@
     var shiftFull = object.shiftFull || '';
     var schedule = shiftFull.match(/(?:\b\d\/\d)(?:\s+или\s+\d\/\d)*/);
     var times = Array.from(shiftFull.matchAll(/(\d{2}:\d{2})\s*[–—-]\s*(\d{2}:\d{2})/g));
+    var mealBreak = shiftFull.match(/(\d+)\s*ч\s*\+\s*(\d+)\s*ч\s+на обед/i);
+    var shiftSummary = dial.parentElement;
     hours.replaceChildren();
-    hours.hidden = !times.length;
-    dial.parentElement.dataset.times = times.length ? 'known' : 'unknown';
+    shiftSummary.querySelector('.orbit-info__shift-note').hidden = !!times.length;
+    shiftSummary.dataset.times = times.length ? 'known' : 'unknown';
+    shiftSummary.style.removeProperty('--shift-work-arc');
     times.forEach(function (time, index) {
       var night = time[2] <= time[1];
       var item = appendFact(hours, night ? 'Ночная' : 'Дневная', time[1] + '–' + time[2]);
       item.className = night || index === 1 ? 'is-secondary' : '';
       if (night) item.classList.add('is-night');
     });
-    if (times.length === 1 && hours.firstElementChild.classList.contains('is-night')) dial.parentElement.dataset.times = 'night';
-    else if (times.length && !hours.querySelector('.is-night')) dial.parentElement.dataset.times = 'day';
+    if (times.length === 1 && hours.firstElementChild.classList.contains('is-night')) shiftSummary.dataset.times = 'night';
+    else if (times.length && !hours.querySelector('.is-night')) shiftSummary.dataset.times = 'day';
+    else if (!times.length && mealBreak) {
+      shiftSummary.dataset.times = 'break';
+      var work = Number(mealBreak[1]), lunch = Number(mealBreak[2]);
+      if (work + lunch > 0) shiftSummary.style.setProperty('--shift-work-arc', (360 * work / (work + lunch)) + 'deg');
+      appendFact(hours, 'Работа', mealBreak[1] + ' ч');
+      appendFact(hours, 'Перерыв на обед', mealBreak[2] + ' ч').classList.add('is-secondary');
+    }
+    hours.hidden = !hours.childElementCount;
     var facts = info.querySelector('.orbit-info__facts'); facts.replaceChildren();
     if (schedule) appendFact(facts, 'График', schedule[0]);
     appendFact(facts, 'Питание', object.meals.join(', '));
     if (object.hostel) appendFact(facts, 'Проживание', 'Хостел');
+    if (!bigScene) appendFact(facts, 'Вахта', minimumTerm());
     var roles = info.querySelector('.orbit-info__roles'); roles.replaceChildren();
     object.jobs.forEach(function (job, index) {
-      var item = document.createElement('li');
-      var icon = rolePaths[job] || '<path d="M7 7V5h10v2M4 8h16v11H4zm0 5h16m-9-1h2v3h-2z"/>';
-      item.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg>';
       var name = object.jobsFull && object.jobsFull[index];
-      item.append(document.createTextNode(name || job));
-      roles.append(item);
+      roles.append(roleItem(job, name || job));
     });
     if (mapsMenu) mapsMenu.sync();
   }
@@ -169,13 +192,21 @@
     miniRequested = false;
     miniRendered = false;
     release(miniResources, miniScene); miniScene = null;
-    release(mainResources, bigScene); bigScene = null; buildingsRoot = null;
+    release(mainResources, bigScene); bigScene = null; buildingsRoot = null; markerSurface = null; markerRim = null; roofAnchors = null;
     if (miniRenderer) miniRenderer.clear();
     mini.setAttribute('aria-label', 'Объёмная миниатюра. ' + object.short);
     mini.hidden = noWebGL;
     openButton.setAttribute('aria-label', 'Условия работы — ' + object.short);
-    var count = object.jobs.length;
-    recruitmentText.textContent = count + ' ' + AS.plural(count, 'должность', 'должности', 'должностей');
+    previewRoles.replaceChildren();
+    object.jobs.slice(0, 2).forEach(function (job) {
+      previewRoles.append(roleItem(job, compactRole(job)));
+    });
+    if (object.jobs.length > 2) {
+      var more = document.createElement('li');
+      more.className = 'orbit-card__roles-more';
+      more.textContent = 'И ещё ' + (object.jobs.length - 2);
+      previewRoles.append(more);
+    }
   }
   function loadData() {
     if (!dataRequest) {
@@ -203,6 +234,14 @@
         mini.hidden = true;
         console.warn('Миниатюра объекта ' + selected.id + ':', error.message);
       }
+      var sphere = AS.heroSphere;
+      if (!reduced && window.requestIdleCallback && sphere && sphere.prompt && sphere.prompt.mode !== 'autoplay') {
+        requestIdleCallback(function () {
+          if (disposed || selected !== object || state !== 'card' || openingData) return;
+          buildOverview(data);
+          if (bigScene) bigRenderer.compile(bigScene, bigCamera);
+        });
+      }
     });
   }
   function buildOverview(data) {
@@ -212,7 +251,16 @@
       if (!bigCamera) bigCamera = new T.PerspectiveCamera(31, 1, .1, 80);
       var study = AS.ObjectOrbitScene(T, useResources(mainResources), data, false, roofAssets);
       bigScene = study.scene; buildingsRoot = study.buildings;
+      roofAnchors = study.roofAnchors;
       study.root.rotation.y = -.38;
+      var surface = new T.MeshBasicMaterial({color:'#ff392f',transparent:true,depthWrite:false,toneMapped:false});
+      mainResources.push(surface);
+      markerSurface = new T.Mesh(study.floor.geometry, surface);
+      markerSurface.position.y = .003;
+      markerSurface.rotation.copy(study.floor.rotation);
+      markerSurface.visible = false;
+      study.root.add(markerSurface);
+      markerRim = { surface: study.plate.material.color, light: study.plate.material.color.clone(), red: new T.Color('#c51d20') };
       mapRadius = study.radius;
       sweepFrom = study.sweep[0]; sweepTo = study.sweep[1];
       sharedSweep.value = sweepFrom - 2;
@@ -223,9 +271,129 @@
     }
   }
   function resizeMini() { if (!miniRenderer) return; var r = mini.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)); miniRenderer.setSize(w, h, false); var a = w / h; var half=Math.max(1.02,1.6/a)*1.1; miniCamera.left = -half * a; miniCamera.right = half * a; miniCamera.top = half; miniCamera.bottom = -half; miniCamera.updateProjectionMatrix(); miniRendered = false; }
-  function aimCamera(angle) {
-    var orbitRadius = viewDistance * Math.cos(viewElevation);
-    bigCamera.position.set(Math.sin(angle) * orbitRadius, .08 + viewDistance * Math.sin(viewElevation), Math.cos(angle) * orbitRadius);
+  var hudTraceDuration = 420, hudCornersDuration = 160;
+  var hudTextStart = hudTraceDuration + hudCornersDuration + 60;
+  var hudScrambleHold = 90, hudResolveDuration = 500;
+  var hudNoteInterval = hudTextStart + hudScrambleHold + hudResolveDuration + 90;
+  var hudBoxObserver = new ResizeObserver(sizeHud);
+  function openHud() {
+    if (!bigScene || !roofAnchors) return;
+    var layer = document.createElement('div');
+    layer.className = 'orbit-hud';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML = '<svg class="orbit-hud__lines" aria-hidden="true"></svg>';
+    var svg = layer.firstElementChild;
+    var facts = [
+      { key: 'rate', title: 'Оплата за смену', values: [object.rateCard || object.rate + ' ₽'] },
+      { key: 'roles', title: object.jobs.length === 1 ? 'Должность' : 'Должности', values: object.jobs.map(compactRole) },
+      { key: 'term', title: 'Вахта', values: [minimumTerm()] }
+    ];
+    var notes = facts.map(function (fact, index) {
+      var trace = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      trace.innerHTML = '<path class="orbit-hud__line" pathLength="1" />'
+        + '<g class="orbit-hud__mark"><path d="M-8 -4v-4h4 M4 -8h4v4 M8 4v4H4 M-4 8h-4V4" /><circle r="2" /></g>';
+      var box = document.createElement('div');
+      box.className = 'orbit-hud__box orbit-hud__box--' + fact.key;
+      var copy = document.createElement('div');
+      copy.className = 'orbit-hud__copy';
+      box.append(copy);
+      var values = [fact.title].concat(fact.values).map(function (value, lineIndex) {
+        var text = document.createElement(lineIndex === 0 ? 'span' : 'strong');
+        if (lineIndex === 0) text.className = 'orbit-hud__title';
+        // Size the corners from the final copy throughout the scramble.
+        text.dataset.value = value;
+        var assembly = document.createElement('span');
+        assembly.className = 'orbit-hud__assembly';
+        var resolved = document.createTextNode(value);
+        var cipher = document.createElement('span');
+        cipher.className = 'orbit-hud__cipher';
+        assembly.append(resolved, cipher);
+        text.append(assembly);
+        copy.append(text);
+        return { resolved: resolved, cipher: cipher, value: value };
+      });
+      svg.append(trace); layer.append(box);
+      return { box: box, copy: copy, line: trace.firstElementChild, mark: trace.lastElementChild, values: values,
+        anchor: roofAnchors[index], delay: hudNoteInterval * index, port: null, geometryRevealed: false, settled: false };
+    });
+    hud = { layer: layer, svg: svg, notes: notes, projected: new T.Vector3(), started: null };
+    sceneEl.append(layer);
+    notes.forEach(function (note) { hudBoxObserver.observe(note.box); });
+    sizeHud();
+  }
+  function sizeHud() {
+    if (!hud) return;
+    hud.svg.setAttribute('viewBox', '0 0 ' + mainSize.join(' '));
+    hud.notes.forEach(function (note, index) {
+      var left = index === 0;
+      note.port = { x: note.box.offsetLeft + (left ? note.box.offsetWidth : 0),
+        y: note.box.offsetTop + note.box.offsetHeight / 2, side: left ? 1 : -1 };
+    });
+    dirty = true;
+  }
+  function projectHudAnchor(anchor) {
+    var point = hud.projected.copy(anchor);
+    buildingsRoot.localToWorld(point).project(bigCamera);
+    point.x = (point.x + 1) * mainSize[0] / 2;
+    point.y = (1 - point.y) * mainSize[1] / 2;
+    return point;
+  }
+  function connectHud() {
+    var points = roofAnchors.map(function (anchor) { return projectHudAnchor(anchor).clone(); });
+    var orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    var nearest, bestCost = Infinity;
+    orders.forEach(function (order) {
+      var cost = order.reduce(function (total, anchor, index) {
+        var p = points[anchor], port = hud.notes[index].port;
+        return total + Math.hypot(p.x - port.x - 15 * port.side, p.y - port.y);
+      }, 0);
+      if (cost < bestCost) { nearest = order; bestCost = cost; }
+    });
+    // Bind once so rotating the map never swaps a label to a different point.
+    hud.notes.forEach(function (note, index) { note.anchor = roofAnchors[nearest[index]]; });
+  }
+  function drawHud(now) {
+    if (!hud) return;
+    if (hud.started === null) { connectHud(); hud.started = now; }
+    var elapsed = reduced ? Infinity : now - hud.started;
+    var alphabet = 'АБВГДЕКМНОРСТ', digits = '8062351749';
+    hud.notes.forEach(function (note) {
+      var p = projectHudAnchor(note.anchor);
+      var x = p.x.toFixed(1), y = p.y.toFixed(1);
+      var port = note.port;
+      note.line.setAttribute('d', 'M' + x + ' ' + y + ' L' + (port.x + 15 * port.side) + ' ' + port.y + ' H' + port.x);
+      note.mark.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
+      var age = elapsed - note.delay;
+      if (note.settled || age <= 0) return;
+      if (!note.geometryRevealed) {
+        var traceProgress = Math.min(1, age / hudTraceDuration);
+        var corners = T.MathUtils.clamp((age - hudTraceDuration) / hudCornersDuration, 0, 1);
+        note.line.style.visibility = 'visible';
+        note.line.style.strokeDashoffset = (1 - traceProgress) ** 2;
+        note.mark.style.opacity = corners;
+        note.box.style.setProperty('--hud-corners', corners);
+        note.geometryRevealed = corners === 1;
+      }
+      if (age < hudTextStart) return;
+      age -= hudTextStart;
+      note.copy.style.visibility = 'visible';
+      var progress = T.MathUtils.clamp((age - hudScrambleHold) / hudResolveDuration, 0, 1);
+      var frame = Math.floor(age / 48);
+      note.values.forEach(function (item) {
+        var revealed = Math.floor(progress * item.value.length);
+        item.resolved.data = item.value.slice(0, revealed);
+        item.cipher.textContent = item.value.slice(revealed).replace(/[\dа-яё]/gi, function (letter, index) {
+          var symbols = /\d/.test(letter) ? digits : alphabet;
+          return symbols[((index + revealed) * 7 + frame * 3) % symbols.length];
+        });
+      });
+      note.settled = progress === 1;
+    });
+  }
+  function aimCamera(angle, elevation) {
+    if (elevation == null) elevation = viewElevation;
+    var orbitRadius = viewDistance * Math.cos(elevation);
+    bigCamera.position.set(Math.sin(angle) * orbitRadius, .08 + viewDistance * Math.sin(elevation), Math.cos(angle) * orbitRadius);
     bigCamera.lookAt(0, .08, 0);
   }
   function fitPanelCutout(w, h) {
@@ -268,8 +436,10 @@
       mainSize = [w, h]; bigRenderer.setSize(w, h, false); dirty = true;
     }
     var halfH = Math.max(5.45, 6.65 / (w / h)) * mapRadius / 5.8;
-    viewDistance=halfH/Math.tan(T.MathUtils.degToRad(bigCamera.fov/2)); bigCamera.aspect=w/h; bigCamera.updateProjectionMatrix();
+    viewDistance = halfH / (.90 * Math.tan(T.MathUtils.degToRad(bigCamera.fov / 2)));
+    bigCamera.aspect = w / h; bigCamera.updateProjectionMatrix();
     fitPanelCutout(w, h);
+    sizeHud();
   }
   function stopAnimations() { animations.forEach(function (a) { a.cancel(); }); animations = []; }
   function animate(el, frames, options) { var a = el.animate(frames, Object.assign({ fill: 'forwards', easing: 'cubic-bezier(.22,.75,.15,1)' }, options)); animations.push(a); return a; }
@@ -277,6 +447,38 @@
     var from = sphereEl.getBoundingClientRect(), to = sceneEl.getBoundingClientRect();
     var scale = Math.max(.2, Math.min(.82, from.width / to.width * .78));
     return 'translate3d(' + (from.left + from.width / 2 - to.left - to.width / 2).toFixed(2) + 'px,' + (from.top + from.height / 2 - to.top - to.height / 2).toFixed(2) + 'px,0) scale(' + scale.toFixed(4) + ')';
+  }
+  function markerTransform() {
+    var to = sceneEl.getBoundingClientRect();
+    var flatDiameter = mainSize[1] * mapRadius / ((viewDistance + .08) * Math.tan(T.MathUtils.degToRad(bigCamera.fov / 2)));
+    var x = markerOrigin.x - to.left - to.width / 2;
+    var y = markerOrigin.y - to.top - to.height / 2;
+    return 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + markerOrigin.diameter / flatDiameter + ')';
+  }
+  function animateMap(frames, duration) {
+    var timing = {duration: duration};
+    var markerMotion = markerOrigin && !reduced;
+    // With equally spaced x handles this is the same smoothstep as the 3D pose.
+    if (markerMotion) timing.easing = 'cubic-bezier(.333333,0,.666667,1)';
+    var animation = animate(sceneEl, frames, timing);
+    if (markerMotion) transition.clock = animation;
+    return animation.finished;
+  }
+  function poseMap() {
+    var fromMarker = markerSurface && markerOrigin && !reduced;
+    var lift = fromMarker ? T.MathUtils.smoothstep(modelProgress, .12, .96)
+      : T.MathUtils.clamp((modelProgress - .24) / .7, 0, 1);
+    buildingsRoot.scale.y = reduced ? 1 : Math.max(fromMarker ? .001 : .015, lift);
+    if (markerSurface) {
+      var blend = fromMarker ? T.MathUtils.smootherstep(modelProgress, .04, .95) : 1;
+      markerSurface.material.opacity = 1 - blend;
+      markerSurface.visible = blend < 1;
+      markerRim.surface.lerpColors(markerRim.red, markerRim.light, blend);
+      buildingsRoot.position.y = fromMarker ? -.14 * (1 - lift) : 0;
+      buildingsRoot.visible = !fromMarker || modelProgress > .18;
+    }
+    var elevation = fromMarker ? T.MathUtils.lerp(Math.PI / 2 - .002, viewElevation, modelProgress) : viewElevation;
+    aimCamera(turn - (fromMarker ? 1.55 * (1 - modelProgress) : 0), elevation);
   }
   function isolate(on) {
     if (on) { background = Array.from(document.body.children).filter(function (el) { return el !== overlay && !/^(SCRIPT|STYLE|LINK)$/.test(el.tagName); }).map(function (el) { var entry = { el: el, inert: el.inert }; el.inert = true; return entry; }); }
@@ -290,8 +492,8 @@
     request.then(function (data) {
       if (disposed || openingData !== request || selected !== object) return;
       openingData = null;
-      renderInformation(data && data.warehouses[data.selectedWarehouse]);
       buildOverview(data);
+      renderInformation(data && data.warehouses[data.selectedWarehouse]);
       showOverview();
     });
   }
@@ -301,43 +503,60 @@
     var shadeFrom = reversing ? getComputedStyle(shade).opacity : '0', infoFrom = reversing ? getComputedStyle(info).opacity : '0';
     stopAnimations(); var token = ++serial;
     if (!reversing) {
+      api = AS.heroSphere;
+      markerOrigin = markerSurface && !reduced && api && api.markerInViewport ? api.markerInViewport() : null;
       lastFocus = document.activeElement; previousOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
       document.documentElement.classList.add('orbit-document-lock'); dirty = true;
       if (AS.lenis) { lenisWasStopped = AS.lenis.isStopped; AS.lenis.stop(); }
-      api = AS.heroSphere;
       if (api) { sphereWasPaused = api.paused; api.setPaused(true); }
       if (api && api.state) { sphereWasVisible = api.state.visible; api.state.visible = false; }
       isolate(true); modelProgress = 0;
     }
     overlay.hidden = false; state = 'opening'; document.body.classList.add('orbit-showing');
     sceneArea.hidden = !bigScene; dialog.classList.toggle('orbit-dialog--flat', !bigScene);
+    dialog.classList.toggle('orbit-dialog--3d', !!bigScene);
     if (!bigScene) info.classList.remove('has-map-cutout');
     resizeMain();
+    if (markerOrigin && !reversing) {
+      poseMap();
+      bigRenderer.render(bigScene, bigCamera);
+    }
     var duration = reduced || !bigScene ? 140 : 1250;
     transition = { start: performance.now(), duration: duration, from: modelProgress, to: 1 };
     animate(shade, [{ opacity: shadeFrom }, { opacity: 1 }], { duration: reduced ? 140 : 950 });
     animate(info, [{ opacity: infoFrom, transform: reduced ? 'none' : 'translateY(20px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: duration === 140 ? 140 : 620, delay: duration === 140 || reversing ? 0 : 600 });
     [controls, sceneNote, closeButton, overlay.querySelector('.orbit-back')].forEach(function (el) { animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: duration === 140 ? 140 : 500, delay: duration === 140 ? 0 : 670 }); });
     var sceneFrames = duration === 140 ? [{ opacity: sceneAlpha, transform: 'none' }, { opacity: 1, transform: 'none' }]
-      : [{ opacity: sceneAlpha, transform: sceneFrom || sourceTransform() }, { opacity: 1, offset: .22, transform: sceneFrom || sourceTransform() }, { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }];
-    animate(sceneEl, sceneFrames, { duration: duration }).finished.then(function () { if (token !== serial) return; state = 'overview'; modelProgress = 1; transition = null; if (bigScene) bigRenderer.shadowMap.needsUpdate = true; }).catch(function () {});
+      : [{ opacity: sceneAlpha, transform: sceneFrom || sourceTransform() }, { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }];
+    if (markerOrigin && !reduced) {
+      sceneFrames = [
+        { opacity: reversing ? sceneAlpha : 1, transform: sceneFrom || markerTransform() },
+        { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }
+      ];
+    }
+    animateMap(sceneFrames, duration).then(function () { if (token !== serial) return; state = 'overview'; modelProgress = 1; transition = null; if (bigScene) bigRenderer.shadowMap.needsUpdate = true; openHud(); }).catch(function () {});
     dialog.focus({ preventScroll: true });
   }
   function close() {
     if (state === 'card' || state === 'closing') return;
+    if (hud) { hudBoxObserver.disconnect(); hud.layer.remove(); hud = null; }
     if (mapsMenu) mapsMenu.close();
     if (drag && sceneEl.hasPointerCapture(drag.id)) sceneEl.releasePointerCapture(drag.id);
     drag = null;
     var from = getComputedStyle(sceneEl).transform, sceneAlpha = getComputedStyle(sceneEl).opacity, alpha = getComputedStyle(shade).opacity, infoAlpha = getComputedStyle(info).opacity;
     stopAnimations(); var token = ++serial; state = 'closing';
-    var duration = reduced || !bigScene ? 100 : 700;
+    var returningToMarker = !!markerOrigin && !reduced;
+    var duration = reduced || !bigScene ? 100 : returningToMarker ? 850 : 700;
     transition = { start: performance.now(), duration: duration, from: modelProgress, to: 0 };
     animate(info, [{ opacity: infoAlpha, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(12px)' }], { duration: reduced ? 100 : 220 });
     [controls, sceneNote, closeButton, overlay.querySelector('.orbit-back')].forEach(function (el) { animate(el, [{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 160 }); });
     animate(shade, [{ opacity: alpha }, { opacity: 0 }], { duration: duration, delay: 0 });
-    animate(sceneEl, [{ opacity: sceneAlpha, transform: from }, { opacity: 0, transform: duration === 100 ? from : sourceTransform() }], { duration: duration }).finished.then(function () {
+    var destination = duration === 100 ? from : returningToMarker ? markerTransform() : sourceTransform();
+    // The solid red disk takes the place of the sphere marker until the overlay closes.
+    var sceneFrames = [{ opacity: sceneAlpha, transform: from }, { opacity: returningToMarker ? sceneAlpha : 0, transform: destination }];
+    animateMap(sceneFrames, duration).then(function () {
       if (token !== serial) return;
-      overlay.hidden = true; state = 'card'; transition = null; document.body.classList.remove('orbit-showing');
+      overlay.hidden = true; state = 'card'; transition = null; markerOrigin = null; document.body.classList.remove('orbit-showing');
       document.body.style.overflow = previousOverflow; document.documentElement.classList.remove('orbit-document-lock'); isolate(false); if (AS.lenis && !lenisWasStopped) AS.lenis.start();
       if (api && api.state) { api.state.visible = sphereWasVisible; api.last = 0; }
       if (api && !sphereWasPaused) api.setPaused(false);
@@ -399,7 +618,10 @@
     if (!AS.CalcModal) return;
     pendingCalculation = true; close();
   });
-  function preference() { reduced = mq.matches; miniRendered = false; setRotation(!reduced); }
+  function preference() {
+    reduced = mq.matches; miniRendered = false; setRotation(!reduced);
+    if (reduced && markerOrigin && transition) animations.forEach(function (animation) { animation.finish(); });
+  }
   mq.addEventListener('change', preference);
   function resize() { resizeMini(); if (!overlay.hidden) resizeMain(); }
   addEventListener('resize', resize);
@@ -409,14 +631,24 @@
     if (!object || document.hidden) return;
     if (state !== 'card') {
       if (!bigScene) return;
-      if (transition) { var t = Math.min(1, (now - transition.start) / transition.duration), ease = t * t * (3 - 2 * t); modelProgress = transition.from + (transition.to - transition.from) * ease; }
-      var lift = Math.max(0, Math.min(1, (modelProgress - .24) / .7)); buildingsRoot.scale.y = reduced ? 1 : Math.max(.015, lift);
+      var markerMotion = transition && transition.clock && !reduced;
+      if (transition) {
+        var elapsed = markerMotion ? transition.clock.currentTime || 0 : now - transition.start;
+        var t = T.MathUtils.clamp(elapsed / transition.duration, 0, 1);
+        var progress = t * t * (3 - 2 * t);
+        modelProgress = T.MathUtils.lerp(transition.from, transition.to, progress);
+      }
       if (state === 'overview' && rotating && !drag) turn += dt * rotationSpeed * rotationDirection;
-      aimCamera(turn);
-      if (transition) bigRenderer.shadowMap.needsUpdate = true;
+      poseMap();
       var phase = ((now / 1000) % 6) / 6;
       sharedSweep.value = reduced || phase > .65 ? sweepFrom - 2 : sweepFrom + (sweepTo - sweepFrom) * phase / .65;
-      if (now - lastMain > 1000 / 40 && (!reduced || dirty || transition)) { bigRenderer.render(bigScene, bigCamera); lastMain = now; dirty = false; }
+      if (now - lastMain > 1000 / 40 && (!reduced || dirty || transition)) {
+        if (transition && (!markerMotion || (modelProgress > .35 && now - lastShadow >= 1000 / 24))) {
+          bigRenderer.shadowMap.needsUpdate = true;
+          lastShadow = now;
+        }
+        bigRenderer.render(bigScene, bigCamera); drawHud(now); lastMain = now; dirty = false;
+      }
     } else if (!noWebGL && card.classList.contains('is-details') && (!AS.heroSphere || !AS.heroSphere.state || AS.heroSphere.state.visible)) {
       if (!miniRequested) requestMini();
       if (!miniScene) return;
@@ -431,7 +663,7 @@
   requestAnimationFrame(tick);
   addEventListener('pagehide', function (event) {
     if (event.persisted) return;
-    disposed = true; stopAnimations(); document.removeEventListener('keydown', keys); mq.removeEventListener('change', preference); removeEventListener('resize', resize);
+    disposed = true; stopAnimations(); hudBoxObserver.disconnect(); document.removeEventListener('keydown', keys); mq.removeEventListener('change', preference); removeEventListener('resize', resize);
     release(miniResources, miniScene); release(mainResources, bigScene);
     if (miniRenderer) miniRenderer.dispose(); if (bigRenderer) bigRenderer.dispose();
   });

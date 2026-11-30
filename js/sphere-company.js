@@ -14,6 +14,7 @@
     'uniform float u_noise_scale;',
     'uniform float u_noise_speed;',
     'uniform vec3 u_hover_position;',
+    'uniform vec3 u_focus_position;',
     'varying vec2 v_uv;',
     'varying float v_highlight;',
     'varying float v_noise;',
@@ -49,11 +50,13 @@
     '  float n=snoise(p)*0.5+0.5;',
     '  v_noise=smoothstep(0.35,1.0,n);',
     '  float dist=distance(a_instancePos,u_hover_position);',
-    '  v_scale=1.0+(u_highlight_scale*v_noise*a_highlight);',
+    '  float highlightScale=1.0+(u_highlight_scale*v_noise*a_highlight);',
     '  float hover=mix(0.0,0.25,clamp(1.0-dist,0.0,1.0));',
     '  float noise=mix(-0.1,0.25,v_noise);',
+    '  float particleScale=highlightScale+(hover+noise);',
+    '  v_scale=distance(a_instancePos,u_focus_position)<0.001 ? particleScale : highlightScale;',
     '  vec3 transformed=position;',
-    '  transformed.xy*=(v_scale+(hover+noise));',
+    '  transformed.xy*=particleScale;',
     '  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(transformed,1.0);',
     '}'
   ].join('\n');
@@ -106,6 +109,8 @@
   ].join('\n');
 
   var COUNT = 2200, RADIUS = 3, PARTICLE = 0.125, HL_CHANCE = 0.075;
+  var FOCUS_STROKE = 1.3;
+  var AUTO_TURN_ANGLE = Math.PI / 5, AUTO_TURN_DURATION = 1450;
   var FAR = new THREE.Vector3(1e6, 1e6, 1e6);
   var Y_AXIS = new THREE.Vector3(0, 1, 0), X_AXIS = new THREE.Vector3(1, 0, 0);
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -142,6 +147,13 @@
     this.card = root.querySelector('.sphere-card');
     this.leader = root.querySelector('.sphere-leader');
     this.leaderLine = this.leader ? this.leader.querySelector('path') : null;
+    this.pointFocus = this.mode === 'hero' && this.leader
+      ? this.leader.querySelector('.sphere-point-focus') : null;
+    if (this.pointFocus) {
+      this.leader.classList.add('has-point-focus');
+      this.pointFocus.style.setProperty('--point-focus-stroke', FOCUS_STROKE + 'px');
+      this.pointFocusTrace = this.pointFocus.querySelector('.sphere-point-focus__trace');
+    }
     this.state = { inside: false, ndc: new THREE.Vector2(-10, -10), w: 1, h: 1, visible: true };
     this.controls = { dragging: false, pid: null, lx: 0, ly: 0, vx: 0, vy: 0, autoSpeed: 0.000162, autoTarget: 0.000162 };
     this.prompt = { visible: false, mode: 'manual', order: [], cursor: 0, typeTimer: 0, typeToken: 0, timer: 0, detailsTimer: 0, pointLocal: null, index: -1 };
@@ -176,6 +188,7 @@
         u_radius: { value: 0.8 }, u_thickness: { value: 0.1 },
         u_time: { value: 0 },
         u_hover_position: { value: FAR.clone() },
+        u_focus_position: { value: FAR.clone() },
         u_highlight_intensity: { value: 0.7 },
         u_highlight_scale: { value: 4 },
         u_noise_scale: { value: 0.5 }, u_noise_speed: { value: 0.2 },
@@ -235,6 +248,10 @@
     this.k = siteK();
     this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2));
     this.renderer.setSize(this.state.w, this.state.h, false);
+    if (this.leader) {
+      this.leader.setAttribute('viewBox', '0 0 ' + this.state.w + ' ' + this.state.h);
+      this.leader.setAttribute('preserveAspectRatio', 'none');
+    }
     this.camera.aspect = this.state.w / this.state.h;
     this.camera.updateProjectionMatrix();
     this.updateClip();
@@ -296,13 +313,14 @@
     this.controls.autoSpeed = 0;
     this.controls.vx = this.controls.vy = 0;
     var dur = reduceMotion || opts.instant ? 1 : 1300;
-    this.focusAnim = { from: from, to: to, t0: performance.now(), dur: dur };
+    var animation = this.focusAnim = { from: from, to: to, t0: performance.now(), dur: dur };
     this.hideCard(true);
     var self = this;
     clearTimeout(this.prompt.timer);
     this.prompt.timer = setTimeout(function () {
       self.renderCard(self.objects[index]);
       self.revealCard('focus');
+      if (animation.resumeDelay != null) self.queueAutoplay(animation.resumeDelay);
     }, Math.min(dur * 0.7, 900));
   };
 
@@ -351,7 +369,7 @@
     c.classList.add('is-visible');
     c.setAttribute('aria-hidden', 'false');
     clearTimeout(P.detailsTimer); clearTimeout(P.ringTimer);
-    // пунктир к точке появляется вместе с белым окном подробностей, а не раньше
+    // Выноска появляется вместе с белым окном подробностей.
     var leader = this.leader;
     if (leader) leader.classList.remove('is-on');
     if (reduceMotion) {
@@ -362,6 +380,10 @@
       P.detailsTimer = setTimeout(function () { if (P.visible) { c.classList.add('is-filled', 'is-details'); c.classList.remove('is-ring'); if (leader) leader.classList.add('is-on'); } }, FILL_AT);
     }
     P.visible = true; P.mode = mode;
+    if (this.pointFocus) {
+      // Keep the selected solid edge aligned to its SVG contour while the glow animates.
+      this.material.uniforms.u_focus_position.value.copy(P.pointLocal || FAR);
+    }
     this.syncSpeed();
     if (this.opts.onShow) this.opts.onShow(P.index);
   };
@@ -375,6 +397,7 @@
     clearTimeout(P.typeTimer); P.typeToken++;
     P.visible = false;
     if (this.leader) this.leader.classList.remove('is-on');
+    if (this.pointFocus) this.material.uniforms.u_focus_position.value.copy(FAR);
     if (!keepPoint) {
       P.pointLocal = null;
     }
@@ -391,7 +414,92 @@
   Sphere.prototype.project = function (local) {
     var w = local.clone().applyQuaternion(this.globe.quaternion);
     var p = w.clone().project(this.camera);
-    return { x: (p.x * 0.5 + 0.5) * this.state.w, y: (-p.y * 0.5 + 0.5) * this.state.h, front: w.z > 0.2 };
+    return { x: (p.x * 0.5 + 0.5) * this.state.w, y: (-p.y * 0.5 + 0.5) * this.state.h, z: w.z, front: w.z > 0.2 };
+  };
+
+  Sphere.prototype.particleDiameter = function (local) {
+    var particle = local.clone().applyQuaternion(this.globe.quaternion);
+    var depth = this.camera.position.z - particle.z;
+    return PARTICLE * this.material.uniforms.u_radius.value * this.state.h /
+      (2 * depth * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+  };
+
+  Sphere.prototype.projectParticleRim = function (local, pt) {
+    var rotation = Math.atan2(pt.y - this.state.h / 2, pt.x - this.state.w / 2);
+    var cos = Math.cos(rotation), sin = Math.sin(rotation);
+    var cameraZ = this.camera.position.z, depth = cameraZ - pt.z;
+    // Perspective compresses the particle's tangent plane along the sphere's screen-space radius.
+    var radialScale = Math.abs((cameraZ * pt.z - RADIUS * RADIUS) / (RADIUS * depth));
+    var size = this.particleDiameter(local) / 2;
+    return { rotation: rotation, cos: cos, sin: sin, rx: Math.max(size * radialScale, .05), ry: size };
+  };
+
+  // Offset along the ellipse normal so the spacing stays even around a foreshortened dot.
+  function offsetRim(rim, angle, offset) {
+    var c = Math.cos(angle), s = Math.sin(angle);
+    var dx = -rim.rx * s, dy = rim.ry * c, speed = Math.hypot(dx, dy);
+    var x = rim.rx * c + offset * dy / speed;
+    var y = rim.ry * s - offset * dx / speed;
+    var tangentScale = 1 + offset * rim.rx * rim.ry / (speed ** 3);
+    return { x: x * rim.cos - y * rim.sin, y: x * rim.sin + y * rim.cos,
+      dx: (dx * rim.cos - dy * rim.sin) * tangentScale,
+      dy: (dx * rim.sin + dy * rim.cos) * tangentScale };
+  }
+
+  function verticalRim(rim, offset) {
+    var low = -rim.rotation, high = low + Math.PI;
+    for (var i = 0; i < 20; i++) {
+      var angle = (low + high) / 2;
+      if (offsetRim(rim, angle, offset).x > 0) low = angle;
+      else high = angle;
+    }
+    var middle = (low + high) / 2;
+    return { angle: middle, y: offsetRim(rim, middle, offset).y };
+  }
+
+  function focusArc(rim, center, offset) {
+    var segments = 10, halfSweep = THREE.MathUtils.degToRad(65);
+    var step = 2 * halfSweep / segments, angle = center - halfSweep;
+    function pair(x, y) { return x.toFixed(3) + ' ' + y.toFixed(3); }
+    var from = offsetRim(rim, angle, offset);
+    var path = ' M' + pair(from.x, from.y);
+    function appendCurve(start, end, from, to) {
+      var span = end - start;
+      var halfChord = Math.hypot(to.x - from.x, to.y - from.y) / 2;
+      var startHandle = Math.min(span / 3, halfChord / Math.hypot(from.dx, from.dy));
+      var endHandle = Math.min(span / 3, halfChord / Math.hypot(to.dx, to.dy));
+      var ax = from.x + startHandle * from.dx, ay = from.y + startHandle * from.dy;
+      var bx = to.x - endHandle * to.dx, by = to.y - endHandle * to.dy;
+      // Subdivide where the offset bends sharply near the sphere's silhouette.
+      var midAngle = (start + end) / 2, mid = offsetRim(rim, midAngle, offset);
+      var midX = (from.x + 3 * (ax + bx) + to.x) / 8;
+      var midY = (from.y + 3 * (ay + by) + to.y) / 8;
+      if (span > .001 && Math.hypot(mid.x - midX, mid.y - midY) > .05) {
+        appendCurve(start, midAngle, from, mid);
+        appendCurve(midAngle, end, mid, to);
+        return;
+      }
+      path += ' C' + pair(ax, ay) + ' ' + pair(bx, by) + ' ' + pair(to.x, to.y);
+    }
+    for (var i = 0; i < segments; i++) {
+      var start = angle + i * step, end = start + step;
+      var to = offsetRim(rim, end, offset);
+      appendCurve(start, end, from, to);
+      from = to;
+    }
+    return path;
+  }
+
+  Sphere.prototype.markerInViewport = function () {
+    var P = this.prompt;
+    if (!P.visible || !P.screen || !P.screen.front || !P.pointLocal || !this.leaderLine) return null;
+    var matrix = this.leaderLine.getScreenCTM();
+    if (!matrix || !this.leaderLine.getAttribute('d')) return null;
+
+    // The path starts at the same projected particle center as the shader.
+    var point = this.leaderLine.getPointAtLength(0).matrixTransform(matrix);
+    var diameter = this.particleDiameter(P.pointLocal);
+    return {x: point.x, y: point.y, diameter: diameter * Math.hypot(matrix.c, matrix.d)};
   };
 
   Sphere.prototype.placeCard = function () {
@@ -400,6 +508,11 @@
     var pt = this.project(P.pointLocal), C = this.clipRect || { x0: 0, y0: 0, x1: this.state.w, y1: this.state.h }, k = this.k || 1, m = 12 * k;
     P.screen = pt;
     var cw = this.card.offsetWidth, ch = this.card.offsetHeight, cx, cy, ex, ey, d;
+    var showFocus = !!this.pointFocus;
+    var focusRim = showFocus ? this.projectParticleRim(P.pointLocal, pt) : null;
+    var clearance = 4.5 * k, stemLength = 24 * k, halfStroke = FOCUS_STROKE / 2;
+    var arcOffset = clearance + halfStroke;
+    var stem = showFocus ? verticalRim(focusRim, arcOffset + clearance + FOCUS_STROKE) : null;
     if (this.mode === 'map' && (C.x1 - C.x0) < cw * 1.75) {
       // узкая сцена (телефон): карточка внизу, выноска вертикальная
       cx = Math.max(C.x0 + m, Math.min(C.x1 - cw - m, (C.x0 + C.x1) / 2 - cw / 2));
@@ -420,28 +533,56 @@
       d = 'M' + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1) + ' L' + mx.toFixed(1) + ' ' + ey.toFixed(1) + ' L' + ex.toFixed(1) + ' ' + ey.toFixed(1);
     } else {
       // карточка над точкой; если не помещается — под ней
-      var gap = 26 * k;
+      var gap = showFocus ? stem.y + stemLength + clearance + halfStroke : 26 * k;
       cx = Math.max(C.x0 + m, Math.min(C.x1 - cw - m, pt.x - cw / 2));
       cy = pt.y - ch - gap;
       var below = cy < C.y0 + m;
-      if (below) cy = Math.min(C.y1 - ch - m, pt.y + gap);
+      if (showFocus) {
+        // Prefer the side that can fit the card and the vertical stem together.
+        var roomAbove = pt.y - ch - C.y0 - m;
+        var roomBelow = C.y1 - ch - m - pt.y;
+        below = roomAbove < gap && roomBelow > roomAbove;
+        var room = Math.min(gap, below ? roomBelow : roomAbove);
+        cy = below ? pt.y + room : pt.y - ch - room;
+      } else if (below) cy = Math.min(C.y1 - ch - m, pt.y + gap);
       ex = Math.max(cx + 22 * k, Math.min(cx + cw - 22 * k, pt.x));
       ey = below ? cy : cy + ch;
       d = 'M' + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1) + ' L' + ex.toFixed(1) + ' ' + ey.toFixed(1);
     }
     this.card.style.transform = 'translate(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px)';
     if (this.leaderLine) this.leaderLine.setAttribute('d', d);
+    if (showFocus) {
+      var length = Math.min(stemLength, room - clearance - halfStroke - stem.y);
+      if (!pt.front) {
+        this.pointFocusTrace.setAttribute('d', '');
+        return;
+      }
+      var direction = below ? 1 : -1;
+      var middle = stem.angle + (below ? 0 : Math.PI);
+      this.pointFocus.setAttribute('transform', 'translate(' + pt.x.toFixed(3) + ' ' + pt.y.toFixed(3) + ')');
+      var stemPath = length >= 1 ? 'M0 ' + (direction * (stem.y + length)).toFixed(3) +
+        ' V' + (direction * stem.y).toFixed(3) : '';
+      this.pointFocusTrace.setAttribute('d', stemPath + focusArc(focusRim, middle, arcOffset));
+    }
   };
 
   /* ---------- hero: автопоказ и наведение ---------- */
   // Какой объект сфера покажет следующим, не сдвигая очередь.
   Sphere.prototype.peekObject = function () { var i = this.nextObject(); this.prompt.cursor--; return i; };
-  Sphere.prototype.nextObject = function () {
+  Sphere.prototype.nextObject = function (avoid) {
     var P = this.prompt, n = this.objects.length;
     if (!P.order.length || P.cursor >= P.order.length) {
       P.order = Array.from({ length: n }, function (_, i) { return i; });
       for (var i = n - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = P.order[i]; P.order[i] = P.order[j]; P.order[j] = t; }
       P.cursor = 0;
+    }
+    if (n > 1 && P.order[P.cursor] === avoid) {
+      if (P.cursor === n - 1) {
+        P.cursor++;
+        return this.nextObject(avoid);
+      }
+      P.order[P.cursor] = P.order[P.cursor + 1];
+      P.order[P.cursor + 1] = avoid;
     }
     return P.order[P.cursor++];
   };
@@ -472,26 +613,41 @@
     if (this.mode !== 'hero') return;
     if (!on) { this.queueAutoplay(1500); return; }
     clearTimeout(P.timer);
+    if (this.focusAnim && this.focusAnim.autoplay) this.focusAnim = null;
     if (P.visible) { P.mode = 'focus'; if (this.card) this.card.classList.remove('is-auto'); }
     else if (index != null && index >= 0) this.focus(index);   // между карточками — показываем объект, что на карте
+  };
+
+  Sphere.prototype.revealNextAutoCard = function () {
+    var P = this.prompt;
+    if (this.paused || this.state.inside || this.controls.dragging || P.mode !== 'autoplay') return;
+    P.index = this.nextObject(P.index);
+    P.pointLocal = this.pickFrontPoint();
+    this.renderCard(this.objects[P.index]);
+    this.placeCard();
+    this.revealCard('autoplay');
+    this.queueAutoplay(FILL_AT + 4200);
   };
 
   Sphere.prototype.queueAutoplay = function (delay) {
     var self = this, P = this.prompt;
     if (this.mode !== 'hero' || this.paused || this.state.inside || this.controls.dragging) return;
+    if (this.focusAnim && this.focusAnim.autoplay) return;
+    if (this.focusAnim && P.mode === 'focus' && !P.visible) {
+      this.focusAnim.resumeDelay = delay == null ? 4000 : delay;
+      return;
+    }
     clearTimeout(P.timer);
     P.mode = 'autoplay';
     P.timer = setTimeout(function () {
       if (self.state.inside || self.controls.dragging || P.mode !== 'autoplay') return;
       if (self.card && self.card.contains(document.activeElement)) { self.queueAutoplay(1500); return; }
       if (P.visible) { self.hideCard(); self.queueAutoplay(260); return; }
-      var idx = self.nextObject();
-      P.index = idx;
-      P.pointLocal = self.pickFrontPoint();
-      self.renderCard(self.objects[idx]);
-      self.placeCard();
-      self.revealCard('autoplay');
-      self.queueAutoplay(FILL_AT + 4200);
+      if (reduceMotion || P.index < 0) { self.revealNextAutoCard(); return; }
+      var from = self.globe.quaternion.clone();
+      var to = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, AUTO_TURN_ANGLE).multiply(from);
+      self.controls.autoSpeed = self.controls.vx = self.controls.vy = 0;
+      self.focusAnim = { from: from, to: to, dur: AUTO_TURN_DURATION, elapsed: 0, autoplay: true };
     }, delay == null ? 4000 : delay);
   };
 
@@ -502,12 +658,11 @@
     var hit = this.raycaster.intersectObject(this.hitSphere, false)[0];
     if (hit) u.u_hover_position.value.copy(this.globe.worldToLocal(hit.point.clone()));
     else u.u_hover_position.value.copy(FAR);
-    if (this.mode !== 'hero' || this.paused || this.overCard || (this.prompt.visible && this.prompt.mode === 'focus')) return;
-    if (this.prompt.visible && this.prompt.mode === 'manual' && !this.controls.dragging && !this.overCard && this.prompt.screen) {
-      var px = (this.state.ndc.x + 1) / 2 * this.state.w, py = (1 - this.state.ndc.y) / 2 * this.state.h;
-      if (Math.hypot(px - this.prompt.screen.x, py - this.prompt.screen.y) > 70) this.hideCard();
+    if (this.mode !== 'hero' || this.paused || this.overCard) return;
+    if (this.controls.dragging || this.prompt.visible) {
+      this.wrap.style.cursor = this.controls.dragging ? 'grabbing' : 'grab';
+      return;
     }
-    if (this.controls.dragging || (this.prompt.visible && this.prompt.mode === 'manual')) { this.wrap.style.cursor = this.controls.dragging ? 'grabbing' : 'pointer'; return; }
     var hits = this.raycaster.intersectObject(this.particles, false);
     var found = null;
     for (var i = 0; i < hits.length; i++) {
@@ -564,11 +719,7 @@
       setNDC(e); S.inside = true;
       if (self.mode === 'hero' && self.prompt.mode === 'autoplay') {
         clearTimeout(self.prompt.timer);
-        // курсор вошёл прямо на карточку — оставляем её, чтобы по ней можно было кликнуть
-        var r = self.card ? self.card.getBoundingClientRect() : null;
-        var onCard = r && self.prompt.visible && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-        if (onCard) { self.prompt.mode = 'manual'; self.overCard = true; self.card.classList.remove('is-auto'); }
-        else self.hideCard();
+        if (self.focusAnim && self.focusAnim.autoplay) self.focusAnim = null;
       }
       self.syncSpeed();
     });
@@ -591,7 +742,7 @@
       this.card.addEventListener('pointerleave', function () { self.overCard = false; });
     }
     window.addEventListener('resize', function () { self.updateClip(); });
-    wrap.addEventListener('touchend', function () {
+    wrap.addEventListener('touchend', function (e) {
       if (self.mode === 'hero' && !self.paused && !e.target.closest('.sphere-card')) { self.hideCard(); self.queueAutoplay(900); }
     }, { passive: true });
     document.addEventListener('visibilitychange', function () { self.last = 0; });
@@ -607,10 +758,18 @@
     this.material.uniforms.u_time.value = now * 0.001;
     C.autoSpeed += (C.autoTarget - C.autoSpeed) * 0.06;
     if (this.focusAnim) {
-      var f = this.focusAnim, t = Math.min(1, (now - f.t0) / f.dur);
+      var f = this.focusAnim;
+      if (f.autoplay) f.elapsed += dt;
+      var t = Math.min(1, (f.autoplay ? f.elapsed : now - f.t0) / f.dur);
       var e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       this.globe.quaternion.copy(f.from).slerp(f.to, e);
-      if (t >= 1) this.focusAnim = null;
+      if (t >= 1) {
+        this.focusAnim = null;
+        if (f.autoplay) {
+          C.autoSpeed = 0;
+          this.revealNextAutoCard();
+        }
+      }
     } else if (!C.dragging) {
       if (Math.abs(C.vx) > 1e-5) this.rotateWorld(Y_AXIS, C.vx);
       if (Math.abs(C.vy) > 1e-5) this.rotateWorld(X_AXIS, C.vy);
