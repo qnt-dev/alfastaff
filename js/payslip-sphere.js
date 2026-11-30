@@ -44,27 +44,53 @@
       this.context = null;
       this.Context = window.AudioContext || window.webkitAudioContext;
       this.enabled = !!this.Context;
-      this.button?.setAttribute('aria-pressed', String(this.enabled));
+      this.activate = event => {
+        if (!this.button?.contains(event.target)) this.unlock(event);
+      };
+      this.updateState();
+    }
+
+    updateState() {
+      const active = this.enabled && this.context?.state === 'running';
+      if (this.button) {
+        this.button.setAttribute('aria-pressed', String(active));
+        this.button.title = active ? 'Выключить звуки сферы' : 'Включить звуки сферы';
+      }
+      for (const type of ['click', 'keydown']) {
+        if (this.enabled && !active) document.addEventListener(type, this.activate, true);
+        else document.removeEventListener(type, this.activate, true);
+      }
     }
 
     unlock(event) {
-      if (!this.enabled || !event.isTrusted) return;
+      if (!this.enabled || !event.isTrusted || this.context?.state === 'running') return;
       try {
-        this.context ??= new this.Context();
-        if (this.context.state !== 'running') this.context.resume().catch(() => {});
+        if (!this.context || this.context.state === 'closed') {
+          this.context = new this.Context();
+          this.context.addEventListener('statechange', () => this.updateState());
+        }
+        if (this.context.state === 'running') this.updateState();
+        else this.context.resume().catch(() => {});
       } catch {
         this.context = null;
       }
     }
 
     toggle(event) {
-      this.enabled = !this.enabled;
+      this.enabled = !(this.enabled && this.context?.state === 'running');
       if (this.enabled) this.unlock(event);
-      this.button?.setAttribute('aria-pressed', String(this.enabled));
+      this.updateState();
+    }
+
+    dispose() {
+      this.enabled = false;
+      this.updateState();
+      if (this.context && this.context.state !== 'closed') this.context.close().catch(() => {});
+      this.context = null;
     }
 
     tone(type, frequencies, gains, duration) {
-      if (!this.enabled || !this.context || this.context.state === 'closed') return;
+      if (!this.enabled || this.context?.state !== 'running') return;
       const time = this.context.currentTime;
       const oscillator = this.context.createOscillator();
       const gain = this.context.createGain();
@@ -203,7 +229,7 @@
   }
 
   class PayslipSphere {
-    constructor(root, stage, items, onContextLoss) {
+    constructor(root, stage, items, sound, onContextLoss) {
       this.root = root;
       this.stage = stage;
       this.items = items;
@@ -233,7 +259,7 @@
       this.readerVideo = this.reader.querySelector('[data-reader-video]');
       this.readerZoomButton = this.reader.querySelector('[data-reader-action="zoom"]');
       this.pausedScroll = null;
-      this.sound = new SoundEffects(root.querySelector('[data-sphere-action="sound"]'));
+      this.sound = sound;
       this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.visible = false;
       this.contextLost = false;
@@ -904,6 +930,12 @@
     if (!stage) return;
     root.dataset.sphereState = 'loading';
     for (const button of root.querySelectorAll('button[data-sphere-action]')) button.disabled = true;
+    // Catch the first interaction even if the gallery is still waiting to load.
+    const sound = new SoundEffects(root.querySelector('[data-sphere-action="sound"]'));
+    const fallback = (items, unavailable) => {
+      sound.dispose();
+      showFallback(root, items, unavailable);
+    };
     let sphere;
     let visible = !('IntersectionObserver' in window);
     const load = async () => {
@@ -919,13 +951,13 @@
         .map(entry => entry.item);
       const items = spreadVideoCards(interleaved);
       if (!items.length) {
-        showFallback(root, items, results.some(result => result.status === 'rejected'));
+        fallback(items, results.some(result => result.status === 'rejected'));
         return;
       }
       try {
-        sphere = new PayslipSphere(root, stage, items, () => showFallback(root, items, false));
+        sphere = new PayslipSphere(root, stage, items, sound, () => fallback(items, false));
       } catch {
-        showFallback(root, items, false);
+        fallback(items, false);
         return;
       }
       root.dataset.sphereState = 'ready';
