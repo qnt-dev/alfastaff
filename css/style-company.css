@@ -226,19 +226,12 @@ html .nav.is-docked.is-open .nav__box { margin: 0 calc(-1 * var(--dock)) 0 calc(
 .nav__box { transition: background-color .4s; }
 .nav.is-dark .nav__box { background: rgba(46, 46, 46, .88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .nav__bar { display: flex; align-items: center; height: calc(2.5 * var(--n)); padding: 0 calc(0.375 * var(--n)); }
-/* плашка — одна кнопка «Меню»: ⋮⋮ ——— МЕНЮ ●. Изредка от знака к точкам пробегает оранжевый импульс (класс .is-pulse из main.js):
-   знак вспыхивает → свет проходит по слову → искра бежит по черте → точки загораются. В открытом меню черта залита, точки повёрнуты. */
+/* плашка — кнопка «Меню». Изредка по ней пробегает импульс (класс .is-pulse из main.js):
+   знак вспыхивает → свет проходит по слову → точки загораются. В открытом меню точки повёрнуты. */
 .nav { --nav-fg: #fff; }
 .nav__trigger { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: calc(0.5 * var(--n)); padding-right: calc(0.25 * var(--n)); color: var(--nav-fg); }
 .nav__ico { flex: none; width: calc(1.75 * var(--n)); height: calc(1.75 * var(--n)); border-radius: calc(0.4375 * var(--n)); display: grid; place-items: center; transition: background-color .25s; }
 .nav__trigger:hover .nav__ico, .nav.is-menu .nav__ico { background: rgba(255, 255, 255, .12); }
-.nav__line { position: relative; flex: 1; min-width: calc(1.5 * var(--n)); height: 1px; }
-.nav__line::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .3; }
-.nav__line::after { content: ''; position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: 100% 50%; transition: transform .45s var(--ease); }
-.nav.is-menu .nav__line::after { transform: none; }
-/* «удар сердца» — как развёртка кардиомонитора: луч идёт от слова к точкам и рисует линию, посередине черты
-   вычерчивает комплекс ЭКГ; нарисованное за лучом гаснет. Рисует main.js (navBeat) на холсте поверх черты */
-.nav__trace { position: absolute; left: 0; top: 50%; width: 100%; height: calc(1.25 * var(--n)); margin-top: calc(-0.625 * var(--n)); pointer-events: none; }
 .nav__label { flex: none; font-family: var(--f-mono); font-size: calc(0.6875 * var(--n)); font-weight: 700; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .nav__label > span { display: block; color: transparent; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(90deg, var(--nav-fg) 0 40%, var(--accent) 47% 53%, var(--nav-fg) 60% 100%); background-size: 300% 100%; background-position: 0 0; }
 .nav__dots { display: grid; grid-template-columns: repeat(3, 3px); gap: 3px; transition: transform .5s var(--ease); }
@@ -256,8 +249,7 @@ html .nav.is-docked.is-open .nav__box { margin: 0 calc(-1 * var(--dock)) 0 calc(
 @keyframes nav-dots-flash { 25% { background: var(--accent); box-shadow: 0 0 calc(0.25 * var(--n)) var(--accent); } }
 @media (prefers-reduced-motion: reduce) { .nav.is-pulse * { animation: none !important; } }
 /* ---------- плашка «две кнопки» (сайт): [◉] — на главную, [⋮⋮ МЕНЮ · страница] — меню ----------
-   Черты нет: импульс — знак вспыхивает, следом свет проходит по слову и загораются точки. Разметка с чертой
-   (⋮⋮ ——— МЕНЮ ●, стили выше) осталась только на временной странице предложения offer-7k2m.html. */
+   Импульс: знак вспыхивает, следом свет проходит по слову и загораются точки. */
 .nav--duo { --nav-btn: rgba(255, 255, 255, .07); --nav-btn-hover: rgba(255, 255, 255, .15); }
 .nav--duo:not(.is-dark):not(.is-open):not(.is-docked) { --nav-btn: rgba(15, 15, 15, .055); --nav-btn-hover: rgba(15, 15, 15, .11); }
 .nav--duo .nav__bar { gap: calc(0.25 * var(--n)); padding: calc(0.25 * var(--n)); }

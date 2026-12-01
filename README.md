@@ -79,7 +79,7 @@ brand.html          подлинный брендбук компании
 css/fonts.css       локальные шрифты: Wix Madefor Display/Text, JetBrains Mono, Caveat (все — OFL)
 css/style-company.css  основные стили сайта
 css/company.css     фирменные шрифты, надпись и подсветка сфер
-css/style-switch.css / js/style-switch.js  плашка сравнения вариантов и ссылки «Стоимость разработки» — сейчас не подключена
+css/style-switch.css / js/style-switch.js  плашка сравнения вариантов — сейчас не подключена
 css/brand.css       стили бренд-бука
 js/objects.js       объекты и офисы — генерируется скриптом tools/build_objects.py, вручную не править
 js/data.js          регионы, профессии, общие цифры, образцы документов (акты), контакты
