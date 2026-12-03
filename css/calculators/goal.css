@@ -1,4 +1,4 @@
-:is(#alfa-goal,#alfa-employer){--ag-paper:#f4f2eb;--ag-ink:#252620;--ag-muted:#686b61;--ag-line:#d8d8cd;--ag-coral:#ff7656;--ag-white:#fffefa;--ag-error:#983311;color-scheme:light;background:var(--ag-paper);color:var(--ag-ink);font-family:Onest,Manrope,Arial,sans-serif;font-size:14px;line-height:1.4;width:100%;box-sizing:border-box;padding:28px 36px 20px;border-radius:22px;isolation:isolate}
+:is(#alfa-goal,#alfa-employer){--ag-paper:#f4f2eb;--ag-ink:#252620;--ag-muted:#686b61;--ag-line:#d8d8cd;--ag-coral:#ff7656;--ag-white:#fffefa;--ag-error:#983311;color-scheme:light;background:var(--ag-paper);color:var(--ag-ink);font-family:Onest,Arial,sans-serif;font-size:14px;line-height:1.4;width:100%;box-sizing:border-box;padding:28px 36px 20px;border-radius:22px;isolation:isolate}
 :is(#alfa-goal,#alfa-employer) *,:is(#alfa-goal,#alfa-employer) *::before,:is(#alfa-goal,#alfa-employer) *::after{box-sizing:border-box}
 :is(#alfa-goal,#alfa-employer) [hidden]{display:none!important}
 :is(#alfa-goal,#alfa-employer) h2,:is(#alfa-goal,#alfa-employer) h3,:is(#alfa-goal,#alfa-employer) p,:is(#alfa-goal,#alfa-employer) dl{margin:0;color:inherit}

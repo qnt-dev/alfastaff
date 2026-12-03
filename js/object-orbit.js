@@ -10,20 +10,56 @@
   var card = sphereEl.querySelector('.sphere-card');
   var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   var reduced = mq.matches, object = null, api = null;
-  var state = 'card', turn = 0, miniTurn = .55, rotating = !reduced, drag = null;
+  var state = 'card', turn = 0, rotating = !reduced, drag = null;
   var rotationSpeed = .07;
-  var rotationDirection = 1;
-  var lastFrame = 0, lastMini = 0, lastMain = 0, lastShadow = 0, disposed = false;
+  var lastFrame = 0, lastMain = 0, lastShadow = 0, disposed = false;
   var transition = null, animations = [], serial = 0, lastFocus = null, pendingCalculation = false;
   var previousOverflow = '', background = [], sphereWasVisible = true, sphereWasPaused = false, lenisWasStopped = false;
-  var miniResources = [], mainResources = [], sharedSweep = { value: -10 }, sweepFrom = -5, sweepTo = 1;
-  var modelProgress = 0, miniRenderer, bigRenderer, miniScene, bigScene, miniCamera, bigCamera;
-  var buildingsRoot, mainSize = [0, 0], miniRendered = false, dirty = true;
+  var mainResources = [], sharedSweep = { value: -10 }, sweepFrom = -5, sweepTo = 1;
+  var modelProgress = 0, bigRenderer, bigScene, bigCamera;
+  var buildingsRoot, mainSize = [0, 0], dirty = true;
   var markerOrigin = null, markerSurface = null, markerRim = null;
   var roofAnchors = null, hud = null;
-  var viewDistance = 22, mapRadius = 0;
-  var viewElevation = 39 * Math.PI / 180;
-  var dataRequest = null, miniRequested = false, openingData = null, noWebGL = !T || !AS.ObjectOrbitScene;
+  var mapRadius = 0;
+  var dataRequest = null, prefetched = false, openingData = null, noWebGL = !T || !AS.ObjectOrbitScene;
+
+  // Открытие в два этапа. 1: красный диск вылетает с точки сферы и ложится плоской картой под 34°, без перспективы.
+  // 2: все здания сразу растут из земли, камера проходит ещё 100°, круг увеличивается, у плиты появляется толщина.
+  var VIEW = {
+    distance: 22,
+    elevation: 34 * Math.PI / 180,
+    // Камера у всех объектов приходит в одну точку, поэтому свет одинаковый. Под неё поворачивается сам макет:
+    // надпись на крыше читается слева направо и чуть наклонена (lean), чтобы были видны две стены склада.
+    home: 182 * Math.PI / 180,
+    lean: -8,
+    leans: { 'ym-tarny': 8 },   // свой наклон в градусах: здесь высокие дома закрывали угол выреза
+    tiltSpin: 38 * Math.PI / 180,
+    orbit: 100 * Math.PI / 180,
+    zoomFrom: 1 / 1.2,
+    flat: .02,
+    riseAt: 400, riseFor: 2000, rise: bezier(.25, .8, .25, 1),
+    orbitFor: 2400, zoomAt: 300, zoomFor: 2600, move: bezier(.65, 0, .35, 1),
+    end: 2900, hudAt: 2100,
+    swing: 8 * Math.PI / 180, swingPeriod: 15,
+    size: .78,          // круг на экране относительно обычного обзора (от 1050 px ширины)
+    // вырез как у сферы на первом экране (heroLayout в main.js): тот же видимый зазор,
+    // та же глубина относительно высоты и острые углы у края карточки
+    gap: 11.7,
+    notch: .314,
+    text: 34,           // от текста карточки до края выреза
+    labels: 175         // ширина подписей справа
+  };
+  var view = null;
+  function bezier(x1, y1, x2, y2) {
+    function at(a, b, t) { var u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
+    return function (x) {
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      var low = 0, high = 1, t = x;
+      for (var i = 0; i < 22; i++) { if (at(x1, x2, t) < x) low = t; else high = t; t = (low + high) / 2; }
+      return at(y1, y2, t);
+    };
+  }
 
   // Keep the fields consumed by Sphere.renderCard; only their presentation changes.
   card.classList.add('orbit-card', 'orbit-card--compact');
@@ -31,23 +67,25 @@
   var stats = body.querySelector('.sc-stats'), jobs = body.querySelector('.sc-line');
   var hostel = body.querySelectorAll('.sc-line')[1];
   hostel.hidden = true;
+  // Белая часть: крупно ставка за смену, строка фактов, должности и «Условия работы». Мини-макета здесь нет с 03.12.
   var row = document.createElement('div'); row.className = 'orbit-card__row';
-  var mini = document.createElement('div'); mini.className = 'orbit-card__mini';
-  mini.setAttribute('role', 'img');
   var summary = document.createElement('div'); summary.hidden = true; summary.appendChild(stats); summary.appendChild(jobs);
-  row.appendChild(mini); row.appendChild(summary); top.after(row);
+  row.appendChild(summary); top.after(row);
   var details = document.createElement('div'); details.className = 'orbit-card__details'; row.appendChild(details);
+  var key = document.createElement('div'); key.className = 'orbit-card__key';
+  key.innerHTML = '<p class="orbit-card__rate"><b></b><span></span></p><p class="orbit-card__facts"></p>';
+  var keyRate = key.querySelector('.orbit-card__rate b'), keyRateNote = key.querySelector('.orbit-card__rate span'), keyFacts = key.querySelector('.orbit-card__facts');
   var openButton = document.createElement('button'); openButton.type = 'button'; openButton.className = 'orbit-card__open';
   openButton.setAttribute('aria-haspopup', 'dialog');
   openButton.innerHTML = '<span class="orbit-model-entry__caption">Условия работы<i aria-hidden="true"></i></span>';
   var previewRoles = document.createElement('ul'); previewRoles.className = 'orbit-card__roles';
   previewRoles.setAttribute('aria-label', 'Должности');
-  details.append(previewRoles, openButton);
+  details.append(key, previewRoles, openButton);
   ['pointerdown', 'pointerup'].forEach(function (type) { openButton.addEventListener(type, function (event) { event.stopPropagation(); }); });
   openButton.addEventListener('click', function (event) { event.preventDefault(); event.stopPropagation(); open(); });
 
   var overlay = document.createElement('section'); overlay.className = 'orbit-overlay'; overlay.hidden = true;
-  overlay.innerHTML = '<div class="orbit-shade"></div><div class="orbit-dialog" role="dialog" aria-modal="true" aria-labelledby="orbit-title" tabindex="-1">'
+  overlay.innerHTML = '<div class="orbit-shade"></div><div class="orbit-dialog" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="orbit-title" tabindex="-1">'
     + '<span class="orbit-back">ОБЪЕКТ НА СФЕРЕ <span aria-hidden="true">/</span> ОБЪЕКТ И УСЛОВИЯ</span>'
     + '<button class="orbit-close" type="button" aria-label="Закрыть 3D-обзор"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg></button>'
     + '<div class="orbit-layout"><aside class="orbit-info">'
@@ -111,8 +149,8 @@
     sceneEl.setAttribute('aria-label', 'Круглый 3D-макет. ' + object.short + '. Стрелки влево и вправо поворачивают макет. Вахта ' + minimumTerm() + '.');
     info.querySelector('.orbit-info__address').textContent = meta && meta.address || object.address || object.location;
     sceneNote.textContent = meta && meta.geometrySource === 'existing-project-manual-footprint'
-      ? 'Контуры по карте и спутниковому снимку. Дороги стилизованы, высота зданий увеличена.'
-      : 'Контуры OpenStreetMap. Дороги стилизованы, высота зданий увеличена.';
+      ? 'Контуры по карте и спутниковому снимку. Дороги стилизованы, высота зданий увеличена. Деревья и фуры условные.'
+      : 'Контуры OpenStreetMap. Дороги стилизованы, высота зданий увеличена. Деревья и фуры условные.';
     info.querySelector('.orbit-info__details-link').href = new URL('objects.html#obj=' + encodeURIComponent(object.id), site).href;
     info.querySelector('.orbit-info__rate strong').textContent = object.rateCard || object.rate + ' ₽';
     var dial = info.querySelector('.orbit-shift-dial');
@@ -168,9 +206,9 @@
     return item;
   }
 
-  function useResources(list) {
+  function useResources(list, loaded) {
     function track(resource) { list.push(resource); return resource; }
-    return {geometry:track,material:track,texture:track,sweep:sharedSweep};
+    return {geometry:track,material:track,texture:track,sweep:sharedSweep,loaded:loaded};
   }
   function release(list, scene) {
     list.splice(0).forEach(function (resource) { resource.dispose(); });
@@ -189,13 +227,9 @@
     object = next;
     openingData = null;
     dataRequest = null;
-    miniRequested = false;
-    miniRendered = false;
-    release(miniResources, miniScene); miniScene = null;
-    release(mainResources, bigScene); bigScene = null; buildingsRoot = null; markerSurface = null; markerRim = null; roofAnchors = null;
-    if (miniRenderer) miniRenderer.clear();
-    mini.setAttribute('aria-label', 'Объёмная миниатюра. ' + object.short);
-    mini.hidden = noWebGL;
+    prefetched = false;
+    release(mainResources, bigScene); bigScene = null; buildingsRoot = null; markerSurface = null; markerRim = null; roofAnchors = null; view = null;
+    renderKey();
     openButton.setAttribute('aria-label', 'Условия работы — ' + object.short);
     previewRoles.replaceChildren();
     object.jobs.slice(0, 2).forEach(function (job) {
@@ -208,6 +242,33 @@
       previewRoles.append(more);
     }
   }
+  // Число не отрывается от соседнего числа и от «₽».
+  function noBreak(text) { return text.replace(/(\d) (?=\d)/g, '$1\u00a0').replace(/ ₽/g, '\u00a0₽'); }
+  function renderKey() {
+    if (object.rateLines && object.rateLines.length) {   // «М 4 200 ₽ / Ж 3 800 ₽»: крупно меньшая, мелко большая
+      var lines = object.rateLines.map(function (line) { var text = line.replace(/\s+/g, ' ').trim(); return { text: text, value: +text.replace(/\D/g, '') }; });
+      var low = Math.min.apply(null, lines.map(function (line) { return line.value; }));
+      var high = lines.filter(function (line) { return line.value > low; })[0];
+      keyRate.textContent = noBreak('от ' + String(low).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽');
+      keyRateNote.textContent = 'за смену' + (high ? ' · ' + noBreak(high.text.replace(/^М /, 'мужчинам ').replace(/^Ж /, 'женщинам ')) : '');
+    } else {
+      keyRate.textContent = noBreak(object.rateCard || (object.rate + ' ₽'));
+      keyRateNote.textContent = 'за смену';
+    }
+    var parts = [], shift = String(object.shift || '').replace(/\s+/g, ' ').trim().replace(/(\d) (?=\S+$)/, '$1\u00a0');
+    if (shift) parts.push('смена ' + shift);
+    var meals = (object.meals || []).join(', ').trim().replace(/ · /g, ', ');   // точка в строке — только разделитель
+    if (meals) parts.push(/^нет$/i.test(meals) ? 'без питания' : /^\d/.test(meals) ? 'питание ' + meals : meals.charAt(0).toLowerCase() + meals.slice(1));
+    if (object.hostel && !/уточняйте/i.test(object.hostel)) parts.push('хостел');
+    // перенос только после «·»: каждая часть с точкой — неразрывный кусок
+    keyFacts.replaceChildren();
+    parts.forEach(function (text, i) {
+      var part = document.createElement('span');
+      part.textContent = text + (i < parts.length - 1 ? '\u00a0·' : '');
+      if (i) keyFacts.append(' ');
+      keyFacts.append(part);
+    });
+  }
   function loadData() {
     if (!dataRequest) {
       var id = object.id;
@@ -218,59 +279,61 @@
     }
     return dataRequest;
   }
-  function requestMini() {
-    miniRequested = true;
+  // Пока карточка открыта, данные и сцену 3D-обзора готовим заранее: окно открывается без задержки.
+  function prefetch() {
+    prefetched = true;
     var selected = object;
     loadData().then(function (data) {
-      if (disposed || selected !== object || state !== 'card') { if (selected === object) miniRequested = false; return; }
-      if (!data) { mini.hidden = true; return; }
-      try {
-        if (!miniRenderer) miniRenderer = renderer(mini, false);
-        if (!miniCamera) miniCamera = new T.OrthographicCamera(-2.3, 2.3, 1.65, -1.65, .1, 40);
-        miniScene = AS.ObjectOrbitScene(T, useResources(miniResources), data, true, roofAssets).scene;
-        resizeMini();
-      } catch (error) {
-        release(miniResources, miniScene); miniScene = null;
-        mini.hidden = true;
-        console.warn('Миниатюра объекта ' + selected.id + ':', error.message);
-      }
+      if (disposed || selected !== object || state !== 'card') { if (selected === object) prefetched = false; return; }
+      if (!data) return;
       var sphere = AS.heroSphere;
       if (!reduced && window.requestIdleCallback && sphere && sphere.prompt && sphere.prompt.mode !== 'autoplay') {
         requestIdleCallback(function () {
           if (disposed || selected !== object || state !== 'card' || openingData) return;
           buildOverview(data);
-          if (bigScene) bigRenderer.compile(bigScene, bigCamera);
+          compileOverview();
         });
       }
     });
+  }
+  // Программы видеокарты нужны до полёта: ворота и навесы появляются посреди роста, и сборка на ходу останавливала кадр.
+  function compileOverview() {
+    if (!bigScene || view.compiled) return;
+    view.compiled = true;
+    bigRenderer.compile(bigScene, bigCamera);
   }
   function buildOverview(data) {
     if (bigScene || !data || noWebGL) return;
     try {
       if (!bigRenderer) bigRenderer = renderer(sceneEl, true);
-      if (!bigCamera) bigCamera = new T.PerspectiveCamera(31, 1, .1, 80);
-      var study = AS.ObjectOrbitScene(T, useResources(mainResources), data, false, roofAssets);
+      if (!bigCamera) bigCamera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 80);
+      var lean = T.MathUtils.degToRad(object.id in VIEW.leans ? VIEW.leans[object.id] : VIEW.lean);
+      var study = AS.ObjectOrbitScene(T, useResources(mainResources, function () { dirty = true; }), data, false, roofAssets, lean);
       bigScene = study.scene; buildingsRoot = study.buildings;
       roofAnchors = study.roofAnchors;
-      study.root.rotation.y = -.38;
-      var surface = new T.MeshBasicMaterial({color:'#ff392f',transparent:true,depthWrite:false,toneMapped:false});
+      study.root.rotation.y = VIEW.home - lean - study.labelAngle;
+      var surface = new T.MeshBasicMaterial({color:'#ff392f',transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
       mainResources.push(surface);
       markerSurface = new T.Mesh(study.floor.geometry, surface);
       markerSurface.position.y = .003;
       markerSurface.rotation.copy(study.floor.rotation);
       markerSurface.visible = false;
+      markerSurface.renderOrder = 1;   // красный диск в полёте закрывает здания и надписи на крышах
       study.root.add(markerSurface);
       markerRim = { surface: study.plate.material.color, light: study.plate.material.color.clone(), red: new T.Color('#c51d20') };
       mapRadius = study.radius;
+      view = { plate: study.plate, facade: [], age: 0, swing: 0, cut: null, cutKey: '', halfW: 1, halfH: 1, shift: 0, drop: 0, px: 1, x: 0, y: 0 };
+      buildingsRoot.traverse(function (node) {
+        if (node.userData.facade) { node.material.transparent = true; node.material.forceSinglePass = true; view.facade.push(node); }
+      });
       sweepFrom = study.sweep[0]; sweepTo = study.sweep[1];
       sharedSweep.value = sweepFrom - 2;
       dirty = true; bigRenderer.shadowMap.needsUpdate = true;
     } catch (error) {
-      release(mainResources, bigScene); bigScene = null;
+      release(mainResources, bigScene); bigScene = null; view = null;
       console.warn('Макет объекта ' + object.id + ':', error.message);
     }
   }
-  function resizeMini() { if (!miniRenderer) return; var r = mini.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)); miniRenderer.setSize(w, h, false); var a = w / h; var half=Math.max(1.02,1.6/a)*1.1; miniCamera.left = -half * a; miniCamera.right = half * a; miniCamera.top = half; miniCamera.bottom = -half; miniCamera.updateProjectionMatrix(); miniRendered = false; }
   var hudTraceDuration = 420, hudCornersDuration = 160;
   var hudTextStart = hudTraceDuration + hudCornersDuration + 60;
   var hudScrambleHold = 90, hudResolveDuration = 500;
@@ -324,10 +387,28 @@
   function sizeHud() {
     if (!hud) return;
     hud.svg.setAttribute('viewBox', '0 0 ' + mainSize.join(' '));
+    var boxes = hud.notes.map(function (note) { return note.box; });
+    boxes.forEach(function (box) { box.removeAttribute('style'); });
+    var rx = mapRadius * view.px, ry = rx * Math.sin(VIEW.elevation), middle = mainSize[1] / 2 + view.y, side = view.x + rx * .66;
+    function place(box, left, top) {
+      box.style.right = box.style.bottom = 'auto';
+      box.style.left = Math.max(0, Math.min(left, mainSize[0] - box.offsetWidth)) + 'px';
+      box.style.top = Math.max(0, Math.min(top, mainSize[1] - box.offsetHeight)) + 'px';
+    }
+    if (!view.cut) {   // телефон и планшет
+      place(boxes[0], view.x - rx - 35, middle - ry - 34 - boxes[0].offsetHeight);
+      place(boxes[1], mainSize[0], middle - ry - 12 - boxes[1].offsetHeight);
+      place(boxes[2], mainSize[0], middle + ry * .85 + 24);
+    } else {
+      place(boxes[0], Math.max(view.cut.extension + 24, view.x - rx * .5), middle - ry - 128);
+      place(boxes[1], side, middle - ry - 23 - boxes[1].offsetHeight);   // список должностей растёт вверх, а не на макет
+      place(boxes[2], side, middle + ry + 30);
+    }
+    hud.notes.forEach(function (note) { if (note.geometryRevealed) note.box.style.setProperty('--hud-corners', 1); });
     hud.notes.forEach(function (note, index) {
       var left = index === 0;
       note.port = { x: note.box.offsetLeft + (left ? note.box.offsetWidth : 0),
-        y: note.box.offsetTop + note.box.offsetHeight / 2, side: left ? 1 : -1 };
+        y: note.box.offsetTop + note.box.offsetHeight / 2, bottom: note.box.offsetTop + note.box.offsetHeight, side: left ? 1 : -1 };
     });
     dirty = true;
   }
@@ -338,30 +419,22 @@
     point.y = (1 - point.y) * mainSize[1] / 2;
     return point;
   }
-  function connectHud() {
-    var points = roofAnchors.map(function (anchor) { return projectHudAnchor(anchor).clone(); });
-    var orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
-    var nearest, bestCost = Infinity;
-    orders.forEach(function (order) {
-      var cost = order.reduce(function (total, anchor, index) {
-        var p = points[anchor], port = hud.notes[index].port;
-        return total + Math.hypot(p.x - port.x - 15 * port.side, p.y - port.y);
-      }, 0);
-      if (cost < bestCost) { nearest = order; bestCost = cost; }
-    });
-    // Bind once so rotating the map never swaps a label to a different point.
-    hud.notes.forEach(function (note, index) { note.anchor = roofAnchors[nearest[index]]; });
-  }
   function drawHud(now) {
     if (!hud) return;
-    if (hud.started === null) { connectHud(); hud.started = now; }
+    if (hud.started === null) hud.started = now;
     var elapsed = reduced ? Infinity : now - hud.started;
     var alphabet = 'АБВГДЕКМНОРСТ', digits = '8062351749';
     hud.notes.forEach(function (note) {
       var p = projectHudAnchor(note.anchor);
       var x = p.x.toFixed(1), y = p.y.toFixed(1);
       var port = note.port;
-      note.line.setAttribute('d', 'M' + x + ' ' + y + ' L' + (port.x + 15 * port.side) + ' ' + port.y + ' H' + port.x);
+      if (!port.bend) {
+        // Линия выходит из боковой стороны рамки. Если так она задела бы нижний угол, выводим её из этого угла.
+        port.bend = [port.x + 15 * port.side, port.y];
+        var low = port.bend[0] + (p.x - port.bend[0]) * (port.bottom - port.y) / Math.max(1, p.y - port.y);
+        if (port.side > 0 && low < port.x + 10) { port.y = port.bottom; port.bend = [port.x, port.bottom + 14]; }
+      }
+      note.line.setAttribute('d', 'M' + x + ' ' + y + ' L' + port.bend[0] + ' ' + port.bend[1] + ' L' + port.x + ' ' + port.y);
       note.mark.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
       var age = elapsed - note.delay;
       if (note.settled || age <= 0) return;
@@ -391,54 +464,40 @@
     });
   }
   function aimCamera(angle, elevation) {
-    if (elevation == null) elevation = viewElevation;
-    var orbitRadius = viewDistance * Math.cos(elevation);
-    bigCamera.position.set(Math.sin(angle) * orbitRadius, .08 + viewDistance * Math.sin(elevation), Math.cos(angle) * orbitRadius);
+    var orbitRadius = VIEW.distance * Math.cos(elevation);
+    bigCamera.position.set(Math.sin(angle) * orbitRadius, .08 + VIEW.distance * Math.sin(elevation), Math.cos(angle) * orbitRadius);
     bigCamera.lookAt(0, .08, 0);
   }
-  function fitPanelCutout(w, h) {
-    info.classList.remove('has-map-cutout');
-    if (window.innerWidth < 1050) return;
-
-    // The round base projects to the same ellipse at every azimuth.
-    aimCamera(0);
-    bigCamera.updateMatrixWorld();
-    var point = new T.Vector3();
-    var left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (var i = 0; i < 64; i++) {
-      var angle = i * Math.PI / 32;
-      point.set(mapRadius * Math.cos(angle), 0, mapRadius * Math.sin(angle)).project(bigCamera);
-      var x = (point.x + 1) * w / 2;
-      var y = (1 - point.y) * h / 2;
-      left = Math.min(left, x); right = Math.max(right, x);
-      top = Math.min(top, y); bottom = Math.max(bottom, y);
-    }
-    var radiusX = (right - left) / 2 + 11;
-    var radiusY = (bottom - top) / 2 + 12;
-    var centerX = sceneArea.offsetLeft + (right + left) / 2 - info.offsetLeft;
-    var gap = centerX - radiusX - info.offsetWidth;
-    var extension = Math.min(155, gap + 65);
-    if (gap < 4 || extension - gap < 25) return;
-
-    var centerY = (top + bottom) / 2;
-    info.style.setProperty('--map-panel-shift', (centerY - sceneArea.offsetHeight / 2).toFixed(1) + 'px');
-    info.style.setProperty('--map-cut-x', centerX.toFixed(1) + 'px');
-    info.style.setProperty('--map-cut-rx', radiusX.toFixed(1) + 'px');
-    info.style.setProperty('--map-cut-ry', radiusY.toFixed(1) + 'px');
-    info.style.setProperty('--map-face-height', (bottom - top).toFixed(1) + 'px');
-    info.style.setProperty('--map-panel-extension', extension.toFixed(1) + 'px');
-    info.classList.add('has-map-cutout');
-  }
   function resizeMain() {
+    var layout = info.parentElement, wide = !!bigScene && window.innerWidth >= 1050;
+    dialog.classList.toggle('orbit-dialog--wide', wide);
+    layout.style.removeProperty('--scene-width');
     if (!bigScene) return;
+    var discRadius = Math.min(.4897 * sceneEl.clientHeight, .4013 * sceneEl.clientWidth) * (wide ? VIEW.size : 1);
+    if (wide) {
+      // Круг ставим сразу за текстом карточки, сцену сужаем до круга с подписями, чтобы всё окно было по центру.
+      var contentRight = info.offsetWidth - parseFloat(getComputedStyle(info).paddingRight);
+      var discX = contentRight + VIEW.text + VIEW.gap + discRadius - (sceneArea.offsetLeft - info.offsetLeft);
+      var sceneWidth = Math.ceil(discX + Math.max(discRadius + 24, discRadius * .66 + VIEW.labels));
+      if (sceneWidth < sceneEl.clientWidth) layout.style.setProperty('--scene-width', sceneWidth + 'px');
+    }
     var w = Math.max(1, Math.round(sceneEl.clientWidth)), h = Math.max(1, Math.round(sceneEl.clientHeight));
     if (mainSize[0] !== w || mainSize[1] !== h) {
-      mainSize = [w, h]; bigRenderer.setSize(w, h, false); dirty = true;
+      mainSize = [w, h]; bigRenderer.setSize(w, h, false);
     }
-    var halfH = Math.max(5.45, 6.65 / (w / h)) * mapRadius / 5.8;
-    viewDistance = halfH / (.90 * Math.tan(T.MathUtils.degToRad(bigCamera.fov / 2)));
-    bigCamera.aspect = w / h; bigCamera.updateProjectionMatrix();
-    fitPanelCutout(w, h);
+    dirty = true;
+    view.px = discRadius / mapRadius;
+    view.x = wide ? discX : w / 2;
+    view.y = window.innerWidth <= 760 ? h * .07 : 0;   // на телефоне над кругом нужно место для должностей
+    view.halfW = w / 2 / view.px;
+    view.halfH = h / 2 / view.px;
+    view.drop = view.y / view.px;
+    view.shift = (w / 2 - view.x) / view.px;
+    bigCamera.top = view.halfH + view.drop; bigCamera.bottom = -view.halfH + view.drop;
+    bigCamera.left = -view.halfW + view.shift; bigCamera.right = view.halfW + view.shift;
+    bigCamera.zoom = 1;
+    bigCamera.updateProjectionMatrix();
+    fitPanel(wide, h);
     sizeHud();
   }
   function stopAnimations() { animations.forEach(function (a) { a.cancel(); }); animations = []; }
@@ -450,10 +509,11 @@
   }
   function markerTransform() {
     var to = sceneEl.getBoundingClientRect();
-    var flatDiameter = mainSize[1] * mapRadius / ((viewDistance + .08) * Math.tan(T.MathUtils.degToRad(bigCamera.fov / 2)));
-    var x = markerOrigin.x - to.left - to.width / 2;
-    var y = markerOrigin.y - to.top - to.height / 2;
-    return 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + markerOrigin.diameter / flatDiameter + ')';
+    var scale = markerOrigin.diameter / (2 * mapRadius * view.px * VIEW.zoomFrom);
+    // в начале полёта с точкой сферы совпадает центр круга, а он не в середине сцены
+    var x = markerOrigin.x - to.left - to.width / 2 - (view.x - mainSize[0] / 2) * scale;
+    var y = markerOrigin.y - to.top - to.height / 2 - view.y * scale;
+    return 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')';
   }
   function animateMap(frames, duration) {
     var timing = {duration: duration};
@@ -464,22 +524,124 @@
     if (markerMotion) transition.clock = animation;
     return animation.finished;
   }
-  function poseMap() {
-    var fromMarker = markerSurface && markerOrigin && !reduced;
-    var lift = fromMarker ? T.MathUtils.smoothstep(modelProgress, .12, .96)
-      : T.MathUtils.clamp((modelProgress - .24) / .7, 0, 1);
-    buildingsRoot.scale.y = reduced ? 1 : Math.max(fromMarker ? .001 : .015, lift);
-    if (markerSurface) {
-      var blend = fromMarker ? T.MathUtils.smootherstep(modelProgress, .04, .95) : 1;
-      markerSurface.material.opacity = 1 - blend;
-      markerSurface.visible = blend < 1;
-      markerRim.surface.lerpColors(markerRim.red, markerRim.light, blend);
-      buildingsRoot.position.y = fromMarker ? -.14 * (1 - lift) : 0;
-      buildingsRoot.visible = !fromMarker || modelProgress > .18;
+  // Карточка слева от круга: сдвигаем её к центру макета и задаём, насколько она его обхватывает.
+  function fitPanel(wide, h) {
+    view.cut = null; view.cutKey = '';
+    info.classList.toggle('has-map-cutout', wide);
+    if (!wide) return;
+    // Отступ примечания зависит от ширины карточки. Если строка перенеслась, сцена сдвинулась: считаем ещё раз.
+    for (var pass = 0; pass < 3; pass++) {
+      var before = sceneArea.offsetHeight;
+      placePanel(h);
+      if (sceneArea.offsetHeight === before) break;
     }
-    var elevation = fromMarker ? T.MathUtils.lerp(Math.PI / 2 - .002, viewElevation, modelProgress) : viewElevation;
-    aimCamera(turn - (fromMarker ? 1.55 * (1 - modelProgress) : 0), elevation);
   }
+  function placePanel(h) {
+    var faceY = h / 2 + .08 * Math.cos(VIEW.elevation) * view.px, drop = .23 * Math.cos(VIEW.elevation) * view.px;
+    info.style.setProperty('--map-face-height', (2 * mapRadius * view.px * Math.sin(VIEW.elevation) + 90).toFixed(1) + 'px');
+    info.style.setProperty('--map-panel-shift', '0px');
+    // Карточка стоит по центру круга, но не выше строки «Объект на сфере / …».
+    var shift = Math.max(sceneEl.offsetTop + faceY + drop / 2 - sceneArea.offsetHeight / 2, 64 - info.offsetTop);
+    info.style.setProperty('--map-panel-shift', shift.toFixed(1) + 'px');
+    var x = sceneArea.offsetLeft + sceneEl.offsetLeft + view.x - info.offsetLeft;
+    var y = sceneArea.offsetTop + sceneEl.offsetTop + h / 2 - info.offsetTop;
+    var outline = modelOutline(1, 1, x, y);
+    var left = Math.min.apply(null, outline.map(function (p) { return p[0]; }));
+    var low = 1, high = x - left;
+    for (var i = 0; i < 24; i++) {
+      var depth = (low + high) / 2, ends = outlineAt(outline, left + depth);
+      if (ends && depth / (ends[1] - ends[0]) < VIEW.notch) low = depth; else high = depth;
+    }
+    var extension = Math.round(left + low - info.offsetWidth);
+    info.style.setProperty('--map-panel-extension', extension + 'px');
+    sceneArea.style.setProperty('--map-panel-extension', extension + 'px');
+    // Со старой версией стилей карточка рисуется по этим значениям: без них её белый фон пропадал.
+    var cutRadius = mapRadius * view.px + VIEW.gap;
+    info.style.setProperty('--map-cut-x', x.toFixed(1) + 'px');
+    info.style.setProperty('--map-cut-rx', cutRadius.toFixed(1) + 'px');
+    info.style.setProperty('--map-cut-ry', (mapRadius * view.px * Math.sin(VIEW.elevation) + VIEW.gap).toFixed(1) + 'px');
+    view.cut = {
+      right: info.offsetWidth + extension, height: info.offsetHeight, area: sceneArea.offsetHeight,
+      x: x, y: y, extension: extension
+    };
+  }
+  // Силуэт макета — верхняя грань, стенка и нижняя грань плиты. Контур отступает от него на VIEW.gap по нормали.
+  function modelOutline(zoom, rise, x, y) {
+    var k = view.px * zoom, sin = Math.sin(VIEW.elevation), cos = Math.cos(VIEW.elevation);
+    var faceY = y + .08 * cos * k;
+    var faces = [{ y: faceY, r: mapRadius * k }, { y: faceY + (.01 + .22 * rise) * cos * k, r: (mapRadius - .025 * rise) * k }];
+    var points = [], steps = 120;
+    for (var i = 0; i <= steps; i++) {
+      var angle = -Math.PI / 2 - Math.PI * i / steps, nx = Math.cos(angle), ny = Math.sin(angle), best = null;
+      faces.forEach(function (face) {
+        var a = face.r, b = face.r * sin, s = Math.sqrt(a * a * nx * nx + b * b * ny * ny), reach = ny * face.y + s;
+        if (!best || reach > best.reach) best = { reach: reach, x: x + a * a * nx / s + VIEW.gap * nx, y: face.y + b * b * ny / s + VIEW.gap * ny };
+      });
+      points.push([best.x, best.y]);
+    }
+    return points;
+  }
+  // Где контур пересекает вертикальный край карточки: верх и низ выреза.
+  function outlineAt(points, edge) {
+    var first = points.findIndex(function (p) { return p[0] < edge; });
+    var last = points.length - 1;
+    while (last > first && points[last][0] >= edge) last--;
+    if (first < 1 || last >= points.length - 1) return null;
+    function meet(out, inn) { return out[1] + (inn[1] - out[1]) * (edge - out[0]) / (inn[0] - out[0]); }
+    return [meet(points[first - 1], points[first]), meet(points[last + 1], points[last]), first, last];
+  }
+  function drawCutout(zoom, rise) {
+    var cut = view.cut, key = zoom.toFixed(4) + '|' + rise.toFixed(3);
+    if (!cut || key === view.cutKey) return;
+    view.cutKey = key;
+    var points = modelOutline(zoom, rise, cut.x, cut.y), ends = outlineAt(points, cut.right);
+    if (!ends) { info.style.removeProperty('--map-cut-path'); return; }
+    function f(n) { return n.toFixed(1); }
+    var path = 'M-20 -20H' + f(cut.right) + 'V' + f(ends[0]) + 'L'
+      + points.slice(ends[2], ends[3] + 1).map(function (p) { return f(p[0]) + ' ' + f(p[1]); }).join('L')
+      + 'L' + f(cut.right) + ' ' + f(ends[1]) + 'V' + f(cut.height + 900) + 'H-20Z';
+    info.style.setProperty('--map-cut-path', 'path("' + path + '")');
+  }
+  function poseMap() {
+    var fromMarker = markerOrigin && !reduced;
+    var age = reduced ? VIEW.end : view.age;
+    // При закрытии те же величины возвращаются к плоской карте вместе с полётом диска.
+    var back = fromMarker || state === 'closing' || view.folding ? T.MathUtils.smoothstep(modelProgress, .3, 1) : 1;
+    var rise = VIEW.rise((age - VIEW.riseAt) / VIEW.riseFor) * (reduced ? 1 : back);
+    var zoom = VIEW.move((age - VIEW.zoomAt) / VIEW.zoomFor) * (reduced ? 1 : modelProgress);
+    var blend = fromMarker ? T.MathUtils.smootherstep(modelProgress, .04, .95) : 1;
+
+    buildingsRoot.scale.y = Math.max(VIEW.flat, rise);
+    // На плоской карте навесы торчали бы зубцами по краю склада: проявляем их по мере роста стен.
+    var facade = T.MathUtils.smoothstep(rise, .12, .55);
+    view.facade.forEach(function (node) { node.visible = facade > 0; node.material.opacity = facade; });
+    view.plate.visible = rise > .004;
+    view.plate.scale.y = Math.max(.001, rise);
+    view.plate.position.y = -.01 - .11 * rise;
+    markerSurface.material.opacity = 1 - blend;
+    markerSurface.visible = blend < 1;
+    markerRim.surface.lerpColors(markerRim.red, markerRim.light, blend);
+
+    var scale = T.MathUtils.lerp(VIEW.zoomFrom, 1, zoom);
+    bigCamera.zoom = scale;
+    // центр круга остаётся на месте, пока круг растёт
+    bigCamera.left = -view.halfW + view.shift / scale; bigCamera.right = view.halfW + view.shift / scale;
+    bigCamera.top = view.halfH + view.drop / scale; bigCamera.bottom = -view.halfH + view.drop / scale;
+    bigCamera.updateProjectionMatrix();
+    if (state !== 'closing') drawCutout(scale, rise);
+    // Разгоняется время покачивания, а не размах: скорость растёт до обычной и не превышает её.
+    var start = Math.min(1, view.swing / 1.4), swingTime = start < 1 ? 1.4 * (start * start * start - start * start * start * start / 2) : view.swing - .7;
+    var swing = VIEW.swing * Math.sin(swingTime * 2 * Math.PI / VIEW.swingPeriod);
+    aimCamera(turn - swing + VIEW.orbit * (1 - VIEW.move(age / VIEW.orbitFor)) + (fromMarker ? VIEW.tiltSpin * (1 - modelProgress) : 0),
+      fromMarker ? T.MathUtils.lerp(Math.PI / 2 - .002, VIEW.elevation, modelProgress) : VIEW.elevation);
+  }
+  function startGrowth() {
+    if (hud) { hudBoxObserver.disconnect(); hud.layer.remove(); hud = null; }
+    view.age = reduced ? VIEW.end : 0; view.swing = 0; view.grownAt = null;
+    turn = VIEW.home;
+    dirty = true; bigRenderer.shadowMap.needsUpdate = true;
+  }
+  function growing() { return !!view && view.age < VIEW.end; }
   function isolate(on) {
     if (on) { background = Array.from(document.body.children).filter(function (el) { return el !== overlay && !/^(SCRIPT|STYLE|LINK)$/.test(el.tagName); }).map(function (el) { var entry = { el: el, inert: el.inert }; el.inert = true; return entry; }); }
     else { background.forEach(function (entry) { entry.el.inert = entry.inert; }); background = []; }
@@ -511,6 +673,7 @@
       if (api) { sphereWasPaused = api.paused; api.setPaused(true); }
       if (api && api.state) { sphereWasVisible = api.state.visible; api.state.visible = false; }
       isolate(true); modelProgress = 0;
+      if (bigScene) { startGrowth(); compileOverview(); }
     }
     overlay.hidden = false; state = 'opening'; document.body.classList.add('orbit-showing');
     sceneArea.hidden = !bigScene; dialog.classList.toggle('orbit-dialog--flat', !bigScene);
@@ -534,7 +697,7 @@
         { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }
       ];
     }
-    animateMap(sceneFrames, duration).then(function () { if (token !== serial) return; state = 'overview'; modelProgress = 1; transition = null; if (bigScene) bigRenderer.shadowMap.needsUpdate = true; openHud(); }).catch(function () {});
+    animateMap(sceneFrames, duration).then(function () { if (token !== serial) return; state = 'overview'; modelProgress = 1; transition = null; if (view) view.folding = false; if (bigScene) bigRenderer.shadowMap.needsUpdate = true; }).catch(function () {});
     dialog.focus({ preventScroll: true });
   }
   function close() {
@@ -545,6 +708,7 @@
     drag = null;
     var from = getComputedStyle(sceneEl).transform, sceneAlpha = getComputedStyle(sceneEl).opacity, alpha = getComputedStyle(shade).opacity, infoAlpha = getComputedStyle(info).opacity;
     stopAnimations(); var token = ++serial; state = 'closing';
+    if (view) view.folding = true;
     var returningToMarker = !!markerOrigin && !reduced;
     var duration = reduced || !bigScene ? 100 : returningToMarker ? 850 : 700;
     transition = { start: performance.now(), duration: duration, from: modelProgress, to: 0 };
@@ -575,17 +739,28 @@
   }
   function setRotation(value) { rotating = !!value && !reduced; dirty = true; pauseButton.disabled = reduced; pauseButton.textContent = rotating ? 'Ⅱ' : '▷'; pauseButton.setAttribute('aria-pressed', String(!rotating)); pauseButton.setAttribute('aria-label', reduced ? 'Автовращение отключено настройкой уменьшения движения' : rotating ? 'Остановить вращение' : 'Продолжить вращение'); }
   closeButton.addEventListener('click', close);
-  dialog.addEventListener('click', function (e) { if (e.target === dialog || e.target.classList.contains('orbit-layout')) close(); });
-  pauseButton.addEventListener('click', function () { setRotation(!rotating); });
+  dialog.addEventListener('click', function (e) {
+    if (e.target !== dialog && !e.target.classList.contains('orbit-layout')) return;
+    var box = info.getBoundingClientRect(), right = box.right + (view && view.cut ? view.cut.extension : 0);
+    if (e.clientX >= box.left && e.clientX <= right && e.clientY >= box.top && e.clientY <= box.bottom) return;   // белая полоса справа от текста
+    close();
+  });
+  pauseButton.addEventListener('click', function () { if (!growing()) setRotation(!rotating); });
+  // Пока макет растёт, он не поворачивается. Настоящий disabled сбрасывал бы фокус клавиатуры.
+  function setBusy(on) {
+    if (sceneArea.classList.contains('is-growing') === on) return;
+    sceneArea.classList.toggle('is-growing', on);
+    controls.querySelectorAll('button').forEach(function (button) { if (on) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled'); });
+  }
   function stepRotation(screenDirection, step) {
+    if (growing()) return;
     setRotation(false);
-    rotationDirection = -screenDirection;
-    turn += rotationDirection * step;
+    turn -= screenDirection * step;
   }
   overlay.querySelector('[data-orbit-left]').addEventListener('click', function () { stepRotation(-1, .18); });
   overlay.querySelector('[data-orbit-right]').addEventListener('click', function () { stepRotation(1, .18); });
   sceneEl.addEventListener('pointerdown', function (e) {
-    if (state !== 'overview' || drag || e.button !== 0) return;
+    if (state !== 'overview' || drag || e.button !== 0 || growing()) return;
     sceneEl.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX };
   });
@@ -596,7 +771,6 @@
     drag.x = e.clientX;
     // Orbiting the camera moves the front of the map in the opposite direction.
     turn -= delta * .005;
-    rotationDirection = -Math.sign(delta);
     dirty = true;
   });
   function finishDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
@@ -619,11 +793,17 @@
     pendingCalculation = true; close();
   });
   function preference() {
-    reduced = mq.matches; miniRendered = false; setRotation(!reduced);
+    reduced = mq.matches; setRotation(!reduced);
+    if (reduced && view && state !== 'card') { view.age = VIEW.end; bigRenderer.shadowMap.needsUpdate = true; }
     if (reduced && markerOrigin && transition) animations.forEach(function (animation) { animation.finish(); });
   }
   mq.addEventListener('change', preference);
-  function resize() { resizeMini(); if (!overlay.hidden) resizeMain(); }
+  // Логотип или шрифт догрузились, и карточка или примечание стали выше — вырез пересчитываем.
+  var infoObserver = new ResizeObserver(function () {
+    if (view && view.cut && !overlay.hidden && Math.max(Math.abs(info.offsetHeight - view.cut.height), Math.abs(sceneArea.offsetHeight - view.cut.area)) > 1) resizeMain();
+  });
+  infoObserver.observe(info); infoObserver.observe(sceneArea);
+  function resize() { if (!overlay.hidden) resizeMain(); }
   addEventListener('resize', resize);
   function tick(now) {
     if (disposed) return; requestAnimationFrame(tick);
@@ -638,11 +818,21 @@
         var progress = t * t * (3 - 2 * t);
         modelProgress = T.MathUtils.lerp(transition.from, transition.to, progress);
       }
-      if (state === 'overview' && rotating && !drag) turn += dt * rotationSpeed * rotationDirection;
+      var moving = state === 'overview' && growing();
+      setBusy(!reduced && growing());
+      if (moving) {
+        view.age += dt * 1000;
+        bigRenderer.shadowMap.needsUpdate = true;
+      }
+      // Покачивание подхватывает поворот ещё до конца роста, чтобы макет не замирал.
+      if (state === 'overview' && rotating && !drag && view.age >= VIEW.hudAt) view.swing += dt;
+      if (state === 'overview' && !hud && view.age >= VIEW.hudAt) openHud();
       poseMap();
-      var phase = ((now / 1000) % 6) / 6;
+      if (view.age >= VIEW.end && view.grownAt == null) view.grownAt = now;
+      // Луч начинает первый проход от края крыши, когда рост закончился.
+      var phase = view.grownAt == null ? 1 : ((now - view.grownAt) / 1000 % 6) / 6;
       sharedSweep.value = reduced || phase > .65 ? sweepFrom - 2 : sweepFrom + (sweepTo - sweepFrom) * phase / .65;
-      if (now - lastMain > 1000 / 40 && (!reduced || dirty || transition)) {
+      if ((moving || transition || now - lastMain > 1000 / 40) && (!reduced || dirty || transition)) {
         if (transition && (!markerMotion || (modelProgress > .35 && now - lastShadow >= 1000 / 24))) {
           bigRenderer.shadowMap.needsUpdate = true;
           lastShadow = now;
@@ -650,12 +840,7 @@
         bigRenderer.render(bigScene, bigCamera); drawHud(now); lastMain = now; dirty = false;
       }
     } else if (!noWebGL && card.classList.contains('is-details') && (!AS.heroSphere || !AS.heroSphere.state || AS.heroSphere.state.visible)) {
-      if (!miniRequested) requestMini();
-      if (!miniScene) return;
-      if (!reduced) miniTurn += dt * rotationSpeed;
-      if (now - lastMini > 1000 / 24 && (!reduced || !miniRendered)) {
-        miniCamera.position.set(Math.sin(miniTurn) * 5, 2.4, Math.cos(miniTurn) * 5); miniCamera.lookAt(0, .08, 0); miniRenderer.render(miniScene, miniCamera); lastMini = now; miniRendered = true;
-      }
+      if (!prefetched) prefetch();
     }
   }
   AS.ObjectOrbit = { select: select, open: open };
@@ -663,8 +848,8 @@
   requestAnimationFrame(tick);
   addEventListener('pagehide', function (event) {
     if (event.persisted) return;
-    disposed = true; stopAnimations(); hudBoxObserver.disconnect(); document.removeEventListener('keydown', keys); mq.removeEventListener('change', preference); removeEventListener('resize', resize);
-    release(miniResources, miniScene); release(mainResources, bigScene);
-    if (miniRenderer) miniRenderer.dispose(); if (bigRenderer) bigRenderer.dispose();
+    disposed = true; stopAnimations(); hudBoxObserver.disconnect(); infoObserver.disconnect(); document.removeEventListener('keydown', keys); mq.removeEventListener('change', preference); removeEventListener('resize', resize);
+    release(mainResources, bigScene);
+    if (bigRenderer) bigRenderer.dispose();
   });
 })();

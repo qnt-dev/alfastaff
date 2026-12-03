@@ -780,7 +780,14 @@
   var mapApi = (function objects() {
     var list = $('[data-obj-list]'), detail = $('[data-obj-detail]'), prog = $('[data-obj-progress]');
     if (!list) return null;
-    var O = AS.OBJECTS, current = -1, timer = 0, startT = 0, DUR = 8000, paused = false, inView = false, sphere = null;
+    var O = AS.OBJECTS, current = -1, timer = 0, startT = 0, DUR = 8000, inView = false, sphere = null;
+    // автопоказ: пока посетитель ничего не выбрал, объекты сменяются каждые 8 с. Выбор в списке, в фильтрах, по ссылке
+    // или кнопкой «Откликнуться» выключает его до перезагрузки страницы — иначе в заявку попадал чужой объект.
+    // Курсор или фокус на карточке, курсор на списке и вращение сферы только ставят на паузу, каждый свою
+    var auto = true, hold = { list: false, card: false, focus: false, drag: false }, shown = -1;
+    function pause(by) { hold[by] = true; }
+    function resume(by) { hold[by] = false; startT = performance.now(); }
+    function stopAuto() { auto = false; prog.style.width = '0'; }
     // фильтры: регион и профессия (страница «Объекты и профессии»). Список и автопоказ — только подходящие объекты,
     // сфера показывает все. Число на вкладке — сколько объектов подойдёт, если её выбрать (с учётом второго фильтра)
     var tabsEl = $('[data-obj-regions]'), profsEl = $('[data-obj-profs]'), noteEl = $('[data-obj-prof-note]'), region = '', prof = '';
@@ -815,6 +822,7 @@
     function setRegion(key) { setFilter(key, prof); }
     // выбор фильтра: выбранный объект остаётся, если подходит; иначе — первый подходящий
     function pick(r, k) {
+      stopAuto();
       setFilter(r, k);
       if (current < 0 || !inRegion(current)) { current = -1; select(firstInRegion(), true); } else fillNow(O[current], current);
     }
@@ -837,11 +845,16 @@
       li.setAttribute('role', 'option');
       li.innerHTML = '<button type="button">' + o.short + '<sup>' + o.tag + '</sup></button>';
       li.firstChild.addEventListener('click', function () { select(i, true); });
-      li.firstChild.addEventListener('mouseenter', function () { paused = true; });
-      li.firstChild.addEventListener('mouseleave', function () { paused = false; startT = performance.now(); });
+      li.firstChild.addEventListener('mouseenter', function () { pause('list'); });
+      li.firstChild.addEventListener('mouseleave', function () { resume('list'); });
       list.appendChild(li);
     });
     var items = $$('li', list);
+    // pointerenter/leave: у мыши — наведение, у пальца — время касания
+    detail.addEventListener('pointerenter', function () { pause('card'); });
+    detail.addEventListener('pointerleave', function () { resume('card'); });
+    detail.addEventListener('focusin', function () { pause('focus'); });
+    detail.addEventListener('focusout', function () { resume('focus'); });
     window.addEventListener('resize', function () { fitList(); });
     if (document.fonts) document.fonts.ready.then(fitList);
     // по умолчанию — первый регион (Москва и МО): весь список из 20+ объектов не помещается рядом со сферой;
@@ -853,8 +866,8 @@
       sphere = safely('сфера карты объектов', function () { return new AS.Sphere(mapEl, {
         mode: 'map', objects: O, seed: 77, clip: $('.objects__stage'),
         focusX: isMobile() ? 0 : 0.16, focusY: isMobile() ? 0.42 : 0.36,
-        onUserDrag: function () { paused = true; },
-        onUserRelease: function () { paused = false; startT = performance.now() - DUR * 0.4; setTimeout(function () { if (current >= 0) sphere.focus(current); }, 2600); },
+        onUserDrag: function () { pause('drag'); },
+        onUserRelease: function () { hold.drag = false; startT = performance.now() - DUR * 0.4; setTimeout(function () { if (current >= 0) sphere.focus(current); }, 2600); },
       }); });
     }
     if (mapEl && !sphere) mapEl.classList.add('is-flat');   // без WebGL: список и карточка объекта работают и без сферы
@@ -865,6 +878,7 @@
       detail._swapT = setTimeout(function () { fillNow(o, i); requestAnimationFrame(function () { detail.classList.remove('is-swapping'); }); }, 200);
     }
     function fillNow(o, i) {
+      shown = i;
       {
         var vis = O.map(function (_, k) { return k; }).filter(inRegion), pos = vis.indexOf(i);
         $('[data-d="index"]', detail).textContent = String(pos + 1).padStart(2, '0') + ' / ' + String(vis.length).padStart(2, '0');
@@ -894,18 +908,18 @@
     var fixT = 0;
     window.addEventListener('resize', function () { clearTimeout(fixT); fixT = setTimeout(fixDetailHeight, 200); });
     function select(i, user) {
+      if (user) stopAuto();
       if (i === current) return;
       current = i;
       items.forEach(function (li, k) { li.classList.toggle('is-active', k === i); li.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
       fill(O[i], i);
       if (sphere) sphere.focus(i);
       startT = performance.now();
-      if (user) paused = false;
     }
     (function tick(now) {
+      if (!auto) return;
       requestAnimationFrame(tick);
-      if (!inView || document.hidden) { startT = now - (prog._p || 0) * DUR; return; }
-      if (paused) { startT = now - (prog._p || 0) * DUR; return; }
+      if (!inView || document.hidden || hold.list || hold.card || hold.focus || hold.drag) { startT = now - (prog._p || 0) * DUR; return; }
       var p = Math.min(1, (now - startT) / DUR);
       prog._p = p;
       prog.style.width = (p * 100).toFixed(2) + '%';
@@ -919,8 +933,9 @@
       select(linkedI, true);
       setTimeout(function () { var g = $('.objects__grid'); scrollToEl(g, -Math.max(20, (window.innerHeight - g.getBoundingClientRect().height) / 2)); }, 700);
     }
-    // «Откликнуться»: в заявке — этот объект и выбранная профессия
+    // «Откликнуться»: в заявке — объект с карточки и выбранная профессия. Пока автопоказ меняет текст (0,2 с), на карточке ещё прежний объект
     $('[data-obj-apply]').addEventListener('click', function () {
+      if (current >= 0) select(auto ? shown : current, true);
       setFormObject(O[current] ? O[current].id : ''); setTab('job');
       $$('input[name="prof"]').forEach(function (c) { c.checked = !!prof && c.value === prof; });
     });
