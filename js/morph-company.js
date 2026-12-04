@@ -366,7 +366,7 @@
     label(ctx, 'ХОСТЕЛ', L.hx0, L.hy0 - 12 * KS, 'left', C_W, prog(st, 0.3, 0.4), 12, 700);
     label(ctx, 'СКЛАД', L.sx0, L.sy0 - 12 * KS, 'left', C_W, prog(st, 1.1, 0.4), 12, 700);
     var ax = (L.hx0 + L.hx1) / 2, bx = (L.sx0 + L.sx1) / 2;
-    label(ctx, '5–15 МИН ДО ОБЪЕКТА', (ax + bx) / 2, L.gy - 8 * KS - b.H * 0.16 - 14 * KS, 'center', C_A, prog(st, 2.3, 0.5), 12, 700);
+    label(ctx, '3–5 МИН ПЕШКОМ', (ax + bx) / 2, L.gy - 8 * KS - b.H * 0.16 - 14 * KS, 'center', C_A, prog(st, 2.3, 0.5), 12, 700);
   };
 
   /* Смены и выплаты: аванс каждую неделю и расчёт в конце */

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/company.css?v=20261013a">
   <link rel="stylesheet" href="css/object-orbit.css?v=20261203-traffic2">
   <link rel="stylesheet" href="css/figures.css?v=20261204-ribbon1">
+  <link rel="stylesheet" href="css/route.css?v=20261204-route3">
   <link rel="stylesheet" href="css/payslip-sphere.css?v=20261130-sphere-intro1">
   <link rel="stylesheet" href="css/calculators/ui-base.css?v=20261201-onest">
 <link rel="stylesheet" href="css/calc-views.css?v=20261020opening43">
@@ -49,8 +50,8 @@
               <li><a class="nav__link" href="objects.html"><span data-glitch>Объекты и профессии</span></a></li>
               <li class="nav__has-sub"><a class="nav__link" href="business.html" aria-haspopup="true"><span data-glitch>Бизнесу</span></a>
                 <ul class="nav__sub">
-                  <li><a href="business.html#step-0"><span data-glitch>Аутстаффинг</span></a></li>
-                  <li><a href="business.html#step-1"><span data-glitch>Рекрутинг</span></a></li>
+                  <li><a href="business.html#step-0"><span data-glitch>Рекрутинг</span></a></li>
+                  <li><a href="business.html#step-1"><span data-glitch>Аутстаффинг</span></a></li>
                   <li><a href="business.html#step-2"><span data-glitch>Лизинг персонала</span></a></li>
                   <li><a href="business.html#step-3"><span data-glitch>Аутсорсинг</span></a></li>
                 </ul>
@@ -286,153 +287,59 @@
       </article>
     </section>
 
-    <!-- ============ КАК ПРОХОДИТ ВАХТА (sticky) ============ -->
-    <section class="srow" id="process" data-srow="pick,trip,stay,pay" aria-labelledby="process-title">
-      <div class="srow__sheet">
-        <div class="srow__band">
-          <canvas class="srow__canvas" data-srow-morph aria-hidden="true"></canvas>
-          <div class="srow__intro">
-            <div class="kicker kicker--dark">
-                <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
-                <span class="kicker__idx">(АС® — 03)</span>
-                <span class="kicker__title">Соискателям</span>
-              </div>
-            <h2 class="split__title" id="process-title">Как проходит<br>вахта</h2>
-            <p class="split__lead">Четыре шага от звонка до первой выплаты. Опыт не нужен: обучаем прямо на складе.</p>
-            <a class="btn btn--glass" href="#contact" data-tab="job"><span class="scramble" data-text="Оставить заявку">Оставить заявку</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
+    <!-- ============ КАК ПРОХОДИТ ВАХТА — «Маршрут»: одна линия от звонка до первой выплаты, шаги — остановки ============ -->
+    <section class="sr" id="process" aria-labelledby="process-title">
+      <div class="sr__sheet">
+        <header class="sr__head">
+          <div class="kicker">
+            <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
+            <span class="kicker__idx">(АС® — 03)</span>
+            <span class="kicker__title">Соискателям</span>
           </div>
-        </div>
-        <ol class="srow__cards" role="tablist" aria-label="Шаги вахты">
-          <li role="presentation"><button type="button" class="srow__card" role="tab" id="process-tab-0" aria-controls="process-pane-0" aria-selected="true" tabindex="0" data-srow-card>
-            <span class="srow__n"><span><em>001.</em>Заявка</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
-            <span class="srow__card-t">Заявка и подбор объекта</span>
-            <span class="srow__card-x">Оставьте заявку или позвоните.</span>
-            <span class="srow__prog" aria-hidden="true"><i></i></span>
-          </button></li>
-          <li role="presentation"><button type="button" class="srow__card" role="tab" id="process-tab-1" aria-controls="process-pane-1" aria-selected="false" tabindex="-1" data-srow-card>
-            <span class="srow__n"><span><em>002.</em>Дорога</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
-            <span class="srow__card-t">Дорога до объекта</span>
-            <span class="srow__card-x">Поможем купить билеты на поезд или автобус.</span>
-            <span class="srow__prog" aria-hidden="true"><i></i></span>
-          </button></li>
-          <li role="presentation"><button type="button" class="srow__card" role="tab" id="process-tab-2" aria-controls="process-pane-2" aria-selected="false" tabindex="-1" data-srow-card>
-            <span class="srow__n"><span><em>003.</em>Заселение</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
-            <span class="srow__card-t">Оформление и заселение</span>
-            <span class="srow__card-x">Официальное оформление — самозанятость — в день обращения.</span>
-            <span class="srow__prog" aria-hidden="true"><i></i></span>
-          </button></li>
-          <li role="presentation"><button type="button" class="srow__card" role="tab" id="process-tab-3" aria-controls="process-pane-3" aria-selected="false" tabindex="-1" data-srow-card>
-            <span class="srow__n"><span><em>004.</em>Смены и выплаты</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
-            <span class="srow__card-t">Смены и выплаты</span>
-            <span class="srow__card-x">Смены по 12 часов днём или ночью.</span>
-            <span class="srow__prog" aria-hidden="true"><i></i></span>
-          </button></li>
-        </ol>
-        <div class="srow__pane is-in" id="process-pane-0" role="tabpanel" aria-labelledby="process-tab-0" data-srow-pane>
-          <div>
-            <p class="step__label"><span class="mono mono--dim">001.</span><span class="mono">Заявка</span></p>
-            <h3 class="step__title">Заявка и подбор<br>объекта</h3>
-            <p class="step__text">Оставьте заявку или позвоните. Подберём объект, профессию и длительность вахты под ваш опыт и даты.</p>
-            <div class="step__list">
-                <span class="mono">Что нужно знать</span>
-                <ol><li><span>001.</span>Профессии: комплектовщик, упаковщик, сортировщик, ВВШ</li><li><span>002.</span>Вахта на выбор: 15 / 20 / 30 / 45 / 60 смен</li><li><span>003.</span>График 6/1 или 7/0</li><li><span>004.</span>Склад и хостел — под ваш запрос</li></ol>
-              </div>
+          <h2 class="sr__title" id="process-title">Как проходит вахта</h2>
+          <div class="sr__lead">
+            <p>Четыре шага от звонка до первой выплаты. Опыт не нужен: обучаем прямо на складе.</p>
+            <a class="btn btn--black" href="#contact" data-tab="job"><span class="scramble" data-text="Оставить заявку">Оставить заявку</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
           </div>
-          <div>
-            <div class="tiles">
-                <div class="tile">
-                  <span class="mono mono--dim">Заявка</span>
-                  <div class="form-mock"><span><em>Профессия</em>Комплектовщик</span><span><em>Вахта</em>30 смен</span><span><em>Старт</em>Как можно скорее</span></div>
-                </div>
-                <div class="tile tile--dark">
-                  <span class="mono mono--dim">Перезвоним</span>
-                  <a class="tile__phone" href="tel:+79647273084">+7 964 727-30-84</a>
-                  <span class="mono mono--dim">или напишите в Telegram</span>
-                </div>
-              </div>
-            <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Итог: понятный объект, дата выезда и условия."></span></p>
-            <div class="srow__next"><button type="button" data-srow-next>Дальше: Дорога<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
-          </div>
-        </div>
-        <div class="srow__pane" id="process-pane-1" role="tabpanel" aria-labelledby="process-tab-1" data-srow-pane hidden>
-          <div>
-            <p class="step__label"><span class="mono mono--dim">002.</span><span class="mono">Дорога</span></p>
-            <h3 class="step__title">Дорога<br>до объекта</h3>
-            <p class="step__text">Поможем купить билеты на поезд или автобус. При вахте от 30 смен вернём стоимость дороги — до 10 000 ₽ по билетам и чекам.</p>
-            <div class="step__list">
-                <span class="mono">Что входит</span>
-                <ol><li><span>001.</span>Помощь с покупкой билетов</li><li><span>002.</span>Компенсация дороги до 10 000 ₽ при вахте от 30 смен</li><li><span>003.</span>Бесплатный трансфер до офиса и заселения</li><li><span>004.</span>Оформление в день приезда</li></ol>
-              </div>
-          </div>
-          <div>
-            <div class="tiles">
-                <div class="tile tile--ticket">
-                  <span class="mono mono--dim">Поезд · автобус</span>
-                  <div class="mini-route"><b>Ваш город</b><i aria-hidden="true"></i><b>Склад</b></div>
-                </div>
-                <div class="tile tile--dark">
-                  <span class="mono mono--dim">Компенсация</span>
-                  <span class="tile__big"><small>до</small>10 000<small>₽</small></span>
-                  <span class="mono mono--dim">при вахте от 30 смен</span>
-                </div>
-              </div>
-            <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Итог: дорога не съедает заработок."></span></p>
-            <div class="srow__next"><button type="button" data-srow-next>Дальше: Заселение<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
-          </div>
-        </div>
-        <div class="srow__pane" id="process-pane-2" role="tabpanel" aria-labelledby="process-tab-2" data-srow-pane hidden>
-          <div>
-            <p class="step__label"><span class="mono mono--dim">003.</span><span class="mono">Заселение</span></p>
-            <h3 class="step__title">Оформление<br>и заселение</h3>
-            <p class="step__text">Официальное оформление — самозанятость — в день обращения. Живёте бесплатно в хостеле или общежитии: пешком до склада или на корпоративном автобусе.</p>
-            <div class="step__list">
-                <span class="mono">Что входит</span>
-                <ol><li><span>001.</span>Оформление в день обращения</li><li><span>002.</span>Бесплатное проживание</li><li><span>003.</span>Обед на большинстве объектов</li><li><span>004.</span>Обучение на месте — опыт не нужен</li></ol>
-              </div>
-          </div>
-          <div>
-            <div class="tiles">
-                <div class="tile">
-                  <span class="mono mono--dim">Хостел → склад</span>
-                  <div class="walk"><span class="walk__dot"></span><span class="walk__line"></span><span class="walk__dot walk__dot--end"></span></div>
-                  <span class="mono">3–5 мин пешком <span class="mono--dim">на части объектов</span></span>
-                </div>
-                <div class="tile tile--dark">
-                  <span class="mono mono--dim">Спецодежда</span>
-                  <span class="tile__mid">Выдаём при оформлении</span>
-                  <span class="mono mono--dim">небольшой вычет, форма остаётся у вас</span>
-                </div>
-              </div>
-            <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Итог: живёте рядом и выходите на смену на следующий день."></span></p>
-            <div class="srow__next"><button type="button" data-srow-next>Дальше: Смены и выплаты<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
-          </div>
-        </div>
-        <div class="srow__pane" id="process-pane-3" role="tabpanel" aria-labelledby="process-tab-3" data-srow-pane hidden>
-          <div>
-            <p class="step__label"><span class="mono mono--dim">004.</span><span class="mono">Смены и выплаты</span></p>
-            <h3 class="step__title">Смены<br>и выплаты</h3>
-            <p class="step__text">Смены по 12 часов днём или ночью — с 8 до 8 или с 9 до 9, зависит от объекта. Оплата сдельная или фиксированная — от <span data-stat="rate-min">3 025</span> до <span data-stat="rate-max">8 500</span> ₽ за смену, зависит от объекта и профессии. Аванс от <span data-stat="adv-min">3 000</span> ₽ — после первых 7 смен или каждую неделю, расчёт — в конце вахты.</p>
-            <div class="step__list">
-                <span class="mono">Что входит</span>
-                <ol><li><span>001.</span>День или ночь: с 8 до 8 или с 9 до 9</li><li><span>002.</span>Сделка или фикс — зависит от объекта</li><li><span>003.</span>Аванс от <span data-stat="adv-min">3 000</span> ₽ после 7 смен</li><li><span>004.</span>Расчёт в конце вахты</li></ol>
-              </div>
-          </div>
-          <div>
-            <div class="tiles">
-                <div class="tile">
-                  <span class="mono mono--dim">Ставка за смену</span>
-                  <div class="rate-bar"><span class="rate-bar__fill"></span><span class="rate-bar__mark" style="--x:.0"></span><span class="rate-bar__mark rate-bar__mark--avg" style="--x:.5"></span></div>
-                  <span class="mono rate-bar__cap"><span>от <span data-stat="rate-min">3 025</span> ₽</span><span>до <span data-stat="rate-max">8 500</span> ₽</span></span>
-                </div>
-                <div class="tile tile--dark">
-                  <span class="mono mono--dim">Окончательный расчёт</span>
-                  <span class="tile__mid">На банковскую карту</span>
-                  <span class="mono mono--dim">в полном объёме после вахты</span>
-                </div>
-              </div>
-            <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Итог: деньги приходят по графику, без задержек."></span></p>
-            <div class="srow__next srow__next--end"><button type="button" class="srow__again" data-srow-next><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2M3.5 2.5v2.6h2.6"/></svg>К первому шагу</button><a class="btn btn--black srow__cta" href="#contact" data-tab="job"><span class="scramble" data-text="Оставить заявку">Оставить заявку</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a></div>
-          </div>
+        </header>
+
+        <div class="sr__route">
+          <svg class="sr__svg" aria-hidden="true"></svg>
+          <ol class="sr__stops">
+            <li class="sr__stop">
+              <p class="sr__when"><b>01</b>Сегодня</p>
+              <h3 class="sr__t">Заявка и подбор объекта</h3>
+              <p class="sr__x">Оставьте заявку или позвоните. Подберём объект, профессию и длительность вахты под ваш опыт и даты.</p>
+              <a class="sr__fig sr__fig--phone" href="tel:+79647273084">+7 964 727-30-84</a>
+              <p class="sr__cap">перезвоним — или напишите в Telegram</p>
+              <ul class="sr__facts"><li>Комплектовщик, упаковщик, сортировщик, ВВШ</li><li>Вахта 15 / 20 / 30 / 45 / 60 смен · 6/1 или 7/0</li></ul>
+            </li>
+            <li class="sr__stop">
+              <p class="sr__when"><b>02</b>До выезда</p>
+              <h3 class="sr__t">Дорога до объекта</h3>
+              <p class="sr__x">Поможем купить билеты на поезд или автобус. Трансфер до офиса и заселения — бесплатно.</p>
+              <p class="sr__fig"><small>до</small>10&nbsp;000<small>₽</small></p>
+              <p class="sr__cap">вернём за дорогу при вахте от 30 смен</p>
+              <ul class="sr__facts"><li>По билетам и чекам</li></ul>
+            </li>
+            <li class="sr__stop">
+              <p class="sr__when"><b>03</b>В день приезда</p>
+              <h3 class="sr__t">Оформление и заселение</h3>
+              <p class="sr__x">Заселяем в день приезда. Оформляем официально, как самозанятых: в тот же день, а если вы приехали поздно и офис уже закрыт — на следующий.</p>
+              <p class="sr__fig">0<small>₽</small></p>
+              <p class="sr__cap">за жильё — хостел или общежитие</p>
+              <ul class="sr__facts"><li>До склада 3–5 мин пешком или на корпоративном автобусе</li><li>Обед на большинстве объектов</li><li>Обучение на месте — опыт не нужен</li></ul>
+            </li>
+            <li class="sr__stop">
+              <p class="sr__when"><b>04</b>Каждую смену</p>
+              <h3 class="sr__t">Смены и выплаты</h3>
+              <p class="sr__x">12 часов днём или ночью. Аванс от <span data-stat="adv-min">3 000</span> ₽ — после 7 смен или каждую неделю, полный расчёт — на карту после вахты.</p>
+              <p class="sr__fig"><span data-stat="rate-min">3 025</span><i>–</i><span data-stat="rate-max">8 500</span><small>₽</small></p>
+              <p class="sr__cap">за смену — зависит от объекта и профессии</p>
+              <ul class="sr__facts"><li>С 8 до 8 или с 9 до 9</li></ul>
+            </li>
+          </ol>
+          <p class="sr__end" aria-hidden="true">Первая выплата</p>
         </div>
       </div>
     </section>
@@ -980,14 +887,15 @@
   <script src="js/objects.js?v=20261029-geo1"></script>
   <script src="js/data.js?v=20261129-payslips1"></script>
   <script src="js/sphere-company.js?v=20261129-hover1"></script>
-  <script src="js/morph-company.js?v=20261028a"></script>
+  <script src="js/morph-company.js?v=20261204-walk1"></script>
   <script src="js/roads.js?v=20261019a"></script>
   <script src="js/places.js?v=20261024b"></script>
   <script src="js/maps-menu.js?v=20261025a"></script>
   <script src="js/object-orbit-scene.js?v=20261203-traffic2"></script>
   <script src="js/object-orbit.js?v=20261203-traffic2"></script>
   <script src="js/figures-card.js?v=20261204-shakhmatka1"></script>
-  <script src="js/main.js?v=20261201-fix4"></script>
+  <script src="js/main.js?v=20261204-route2"></script>
+  <script src="js/route.js?v=20261204-route2"></script>
   <script src="js/payslip-sphere.js?v=20261130-sphere-sound1" defer></script>
   <script src="js/calc-data.js?v=20261028a"></script>
   <script src="js/calc-modal.js?v=20261028a"></script>

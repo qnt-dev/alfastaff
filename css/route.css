@@ -1,0 +1,94 @@
+/* =====================================================================
+   «Маршрут» — раздел-лист с одной красной линией через четыре остановки. Линия — js/route.js.
+   На главной — «Как проходит вахта» (#process: от звонка до первой выплаты),
+   на «Бизнесу» — «Услуги для бизнеса» (#services: от разового подбора до участка под ключ).
+   Один белый лист. Остановки — по очереди сверху и снизу линии (шахматный ритм). Линия прочерчивается
+   один раз, когда раздел появляется на экране; остановка загорается, когда линия до неё доходит.
+   Плашек, карточек и разделительных линий нет.
+   ===================================================================== */
+.sr { padding: 0 var(--gut); }
+.sr__sheet { background: var(--sheet); color: var(--ink); border-radius: var(--r-sheet);
+  padding: clamp(1.75rem, 3.6vw, 3.25rem) clamp(1.5rem, 5vw, 5rem) clamp(2.5rem, 5vw, 5rem); }
+
+/* первый раздел страницы («Бизнесу»): сверху место под плашку меню, как было у прежних шагов карточками */
+main > .sr:first-child .sr__sheet { padding-top: calc(var(--gut) + clamp(5.5rem, 7vw, 6.75rem)); }
+
+/* ---------- шапка ---------- */
+.sr__head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: clamp(1rem, 2.4vw, 3rem); row-gap: clamp(1.75rem, 3vw, 3rem); align-items: end; }
+.sr__head .kicker { grid-column: 1 / -1; color: var(--ink); }
+.sr__title { grid-column: 1 / span 2; font-family: var(--f-display); font-weight: 600; font-size: clamp(2.75rem, 4.9vw, 4.875rem); line-height: .98; letter-spacing: -0.055em; text-wrap: balance; }
+.sr__lead { grid-column: 3 / span 2; display: flex; align-items: flex-end; justify-content: space-between; gap: clamp(1rem, 2.4vw, 3rem); padding-bottom: .35rem; }
+.sr__lead p { max-width: 23.75rem; font-size: 0.9375rem; line-height: 1.6; color: var(--ink-2); }
+.sr__lead .btn { flex: none; min-width: 15rem; justify-content: space-between; }
+
+/* ---------- маршрут ---------- */
+.sr__route { position: relative; margin-top: clamp(3.5rem, 6.5vw, 7rem); }
+.sr__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.sr__stops { position: relative; margin: 0; padding: 0; list-style: none; display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto clamp(5.5rem, 8vw, 8.5rem) auto; column-gap: clamp(1rem, 2.4vw, 3rem); }
+.sr__stop { min-width: 0; padding-right: clamp(0rem, 1.5vw, 2rem); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+.sr__stop:nth-child(odd) { grid-row: 1; align-self: end; }
+.sr__stop:nth-child(even) { grid-row: 3; align-self: start; }
+.sr__stop:nth-child(1) { grid-column: 1; }
+.sr__stop:nth-child(2) { grid-column: 2; }
+.sr__stop:nth-child(3) { grid-column: 3; }
+.sr__stop:nth-child(4) { grid-column: 4; }
+/* пока линия не дошла — остановка едва видна */
+.sr__route.is-armed .sr__stop:not(.is-on) { opacity: .14; }
+.sr__route.is-armed .sr__stop:nth-child(odd):not(.is-on) { transform: translateY(-0.5rem); }
+.sr__route.is-armed .sr__stop:nth-child(even):not(.is-on) { transform: translateY(0.5rem); }
+
+.sr__when { display: flex; align-items: baseline; gap: .625rem; font-family: var(--f-mono); font-size: 0.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.035em; text-transform: uppercase; color: var(--ink-2); }
+.sr__when b { color: var(--accent); font-weight: 700; }
+.sr__t { margin-top: .875rem; font-family: var(--f-display); font-weight: 600; font-size: clamp(1.5rem, 2.05vw, 2.375rem); line-height: 1.04; letter-spacing: -0.045em; text-wrap: balance; }
+.sr__x { margin-top: .875rem; max-width: 25rem; font-size: 0.9375rem; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.sr__fig { display: flex; align-items: baseline; gap: .1em; margin-top: clamp(1.25rem, 1.8vw, 1.75rem); font-family: var(--f-display); font-weight: 700; font-size: clamp(2.25rem, 3.1vw, 3.5rem); line-height: .95; letter-spacing: -0.06em; white-space: nowrap; color: var(--ink); font-variant-numeric: lining-nums; }
+.sr__fig small { font-size: .38em; font-weight: 600; letter-spacing: -0.03em; color: var(--ink-2); }
+.sr__fig small:first-child { margin-right: .18em; }
+.sr__fig i { font-style: normal; font-weight: 500; color: var(--accent); margin: 0 .03em; }
+.sr__fig--phone { font-size: clamp(1.5rem, 1.95vw, 2.25rem); letter-spacing: -0.05em; transition: color .3s var(--ease); }
+.sr__fig--phone:hover { color: var(--accent); }
+.sr__res { display: flex; gap: .45em; margin-top: clamp(1.25rem, 1.8vw, 1.75rem); max-width: 24rem; font-family: var(--f-display); font-weight: 600; font-size: clamp(1.125rem, 1.3vw, 1.5rem); line-height: 1.16; letter-spacing: -0.04em; color: var(--ink); text-wrap: balance; }
+.sr__res svg { flex: none; width: .72em; height: .72em; margin-top: .22em; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr__cap { margin-top: .625rem; font-family: var(--f-mono); font-size: 0.6875rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.03em; text-transform: uppercase; color: var(--ink-2); }
+.sr__facts { margin: 1.125rem 0 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
+.sr__facts li { position: relative; padding-left: 1rem; font-family: var(--f-mono); font-size: 0.6875rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.03em; text-transform: uppercase; color: var(--ink-2); }
+.sr__facts li::before { content: ''; position: absolute; left: 0; top: .4em; width: .3125rem; height: .3125rem; border-radius: 50%; background: var(--ink); opacity: .35; }
+
+.sr__end { position: absolute; right: 0; top: 0; margin: 0; font-family: var(--f-mono); font-size: 0.75rem; font-weight: 700; letter-spacing: -0.035em; text-transform: uppercase; color: var(--accent); white-space: nowrap; transition: opacity .6s var(--ease); }
+.sr__route.is-armed:not(.is-done) .sr__end { opacity: .14; }
+
+/* линия: точки — штрих нулевой длины с круглым концом */
+.sr__base { fill: none; stroke: rgba(15, 15, 15, .16); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0 7.5; }
+.sr__red { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 7.5; }
+.sr__ring { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
+.sr__pin { fill: rgba(15, 15, 15, .22); transition: fill .4s; }
+.sr__pin.is-on { fill: var(--accent); }
+.sr__halo { fill: var(--accent); opacity: .14; }
+.sr__head-dot { fill: var(--accent); }
+
+/* ---------- ноутбук ---------- */
+@media (max-width: 1280px) {
+  .sr__lead { flex-direction: column; align-items: flex-start; }
+}
+
+/* ---------- планшет и телефон: линия слева, остановки одна под другой ---------- */
+@media (max-width: 900px) {
+  .sr__head { grid-template-columns: 1fr; }
+  .sr__title, .sr__lead { grid-column: 1; }
+  .sr__lead { flex-direction: column; align-items: flex-start; gap: 1.25rem; padding-bottom: 0; }
+  .sr__lead .btn { width: 100%; }
+  .sr__route { margin-top: 3rem; }
+  .sr__stops { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 3rem; padding-left: 2.25rem; }
+  .sr__stop:nth-child(n) { grid-row: auto; grid-column: 1; align-self: start; padding-right: 0; }
+  .sr__route.is-armed .sr__stop:nth-child(n):not(.is-on) { transform: translateY(0.5rem); }
+  .sr__t { font-size: clamp(1.625rem, 7vw, 2rem); }
+  .sr__fig { font-size: clamp(2.5rem, 12vw, 3.25rem); }
+  .sr__fig--phone { font-size: clamp(1.625rem, 7.6vw, 2.25rem); }
+  .sr__res { font-size: clamp(1.25rem, 5.4vw, 1.5rem); }
+  .sr__end { position: relative; right: auto; top: auto; margin: 2.5rem 0 0 2.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr__stop { transition: none; }
+}

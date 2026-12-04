@@ -67,9 +67,11 @@
     var m = location.hash.match(/^#step-(\d)$/), sec = $('#services');
     if (m && sec) goStep(sec, +m[1]);
   }
-  // шаг k: у шагов карточками — открыть карточку и прокрутить к ним, у залипающей секции — к доле её высоты
+  // шаг k: у шагов карточками — открыть карточку и прокрутить к ним; у «Маршрута» (js/route.js) — показать линию
+  // целиком и прокрутить к остановке; у залипающей секции — к доле её высоты
   function goStep(sec, k) {
     if (sec._srow) { sec._srow.show(k); scrollToEl(sec._srow.cards, -Math.round(window.innerHeight * 0.18)); }
+    else if (sec._sr) { sec._sr.done(); scrollToEl(sec._sr.stops[k] || sec, -Math.round(window.innerHeight * 0.22)); }
     else scrollToStep(sec, k);
   }
   window.addEventListener('load', function () { setTimeout(stepFromHash, 300); });
