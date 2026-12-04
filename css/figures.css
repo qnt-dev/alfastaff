@@ -345,3 +345,28 @@ html[data-fonts] main .bento .p-plate .b-card__big { font-size: calc(var(--sk-nu
   html[data-fonts] main .bento .b-card--return .people.p-graph { grid-column: 1; grid-row: 1 / span 2; align-self: start; justify-self: stretch;
     grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; margin: calc(var(--sk-num) * .14) 0 0 -2.5px; }
 }
+
+/* =====================================================================
+   Бегущая строка: красная лента между блоком цифр и шагами (выбор 02.12: отдельно от красных рисунков).
+   Из примерки: pages.css (раздел 9) и v3.css (отступы на новом месте). Строка в разметке повторена дважды,
+   чтобы шла без скачка.
+   ===================================================================== */
+html[data-fonts] .slogans {
+  --p-grow: max(0px, 1rem - 16.24px);
+  --p-40: calc(clamp(32px, 12.6px + 1.5vw, 40px) + var(--p-grow) * 2.4);
+  --p-red: #C41718;
+  letter-spacing: 0; font-variant-numeric: lining-nums;
+}
+html[data-fonts] .slogans { margin: clamp(4rem, 6vw, 6rem) 0 var(--gut); padding: clamp(1.125rem, 1.35vw, 1.5rem) 0; background: var(--p-red); -webkit-mask-image: none; mask-image: none; }
+html[data-fonts] .slogans__track { animation-duration: 48s; }
+html[data-fonts] .slogans__track span { padding-right: .6em; gap: .6em; font-size: var(--p-40); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: #fff; }
+html[data-fonts] .slogans__track span::after { width: .22em; height: .22em; background: #fff; opacity: 1; }
+html[data-fonts] .slogans.slogans--moved { margin: var(--gut) 0; }
+html[data-fonts] .slogans.slogans--moved + .journey { padding-top: clamp(4rem, 6vw, 6rem); }
+@media (max-width: 900px) {
+  html[data-fonts] .slogans { --p-40: 28px; }
+  html[data-fonts] .slogans { margin-top: 1rem; padding: 1rem 0; }
+}
+@media (max-width: 760px) {
+  html[data-fonts] .slogans.slogans--moved { margin: .75rem 0; }
+}
