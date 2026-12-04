@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/style-company.css?v=20261130-stats4">
   <link rel="stylesheet" href="css/company.css?v=20261013a">
   <link rel="stylesheet" href="css/object-orbit.css?v=20261203-traffic2">
+  <link rel="stylesheet" href="css/figures.css?v=20261204-shakhmatka1">
   <link rel="stylesheet" href="css/payslip-sphere.css?v=20261130-sphere-intro1">
   <link rel="stylesheet" href="css/calculators/ui-base.css?v=20261201-onest">
 <link rel="stylesheet" href="css/calc-views.css?v=20261020opening43">
@@ -242,10 +243,13 @@
     </section>
 
     <!-- ============ БЕНТО: ЦИФРЫ ============ -->
-    <section class="bento" aria-label="Цифры и условия">
+    <!-- «шахматка»: цифра и рисунок меняются местами из колонки в колонку; стили — css/figures.css, карта — js/figures-card.js -->
+    <section class="bento pay-karta-on pay-karta--b pay-karta--shakhmatka" aria-label="Цифры и условия">
       <article class="b-card b-card--clock">
         <p class="b-card__head mono">Смена</p>
-        <div class="clock">
+        <p class="p-answer">12 часов</p>
+        <p class="b-card__foot mono mono--dim p-text">смена: 11 часов работы + 1 час на обед и перерывы</p>
+        <div class="clock p-graph">
           <svg viewBox="0 0 200 200" aria-hidden="true">
             <circle class="clock__track" cx="100" cy="100" r="78" />
             <path class="clock__day" d="" />
@@ -255,40 +259,32 @@
           </svg>
           <div class="clock__legend mono" data-clock-legend><span data-clock-v="0"><i class="d"></i>08:00–20:00<i class="n"></i>20:00–08:00</span><span data-clock-v="1"><i class="d"></i>09:00–21:00<i class="n"></i>21:00–09:00</span></div>
         </div>
-        <p class="b-card__foot mono mono--dim">11 часов работы + 1 час на обед и перерывы</p>
       </article>
 
       <article class="b-card b-card--pay">
         <p class="b-card__head mono">Аванс</p>
-        <div class="b-card__num"><span data-count="3000" data-format="space" data-stat-count="advMin">3 000</span><span class="b-card__dash">–</span><span data-count="4000" data-format="space" data-stat-count="advMax">4 000</span><small>₽</small></div>
-        <p class="mono mono--dim">после 7 смен или каждую неделю</p>
-        <div class="weekbars" aria-hidden="true"><i style="--h:.42"></i><i style="--h:.5"></i><i style="--h:.46"></i><i style="--h:.55"></i><i class="final" style="--h:1"></i></div>
-        <div class="weekbars__cap mono mono--dim"><span>Нед. 1</span><span>2</span><span>3</span><span>4</span><span>Расчёт</span></div>
+        <div class="b-card__num p-answer"><span data-count="3000" data-format="space" data-stat-count="advMin">3 000</span><span class="b-card__dash">–</span><span data-count="4000" data-format="space" data-stat-count="advMax">4 000</span> <small>₽</small></div>
+        <p class="mono mono--dim p-text">аванс после 7 смен или каждую неделю</p>
+        <div class="p-graph">
+          <div class="weekbars" aria-hidden="true"><i style="--h:.42"></i><i style="--h:.5"></i><i style="--h:.46"></i><i style="--h:.55"></i><i class="final" style="--h:1"></i></div>
+          <div class="weekbars__cap mono mono--dim"><span>Нед. 1</span><span>2</span><span>3</span><span>4</span><span>Расчёт</span></div>
+        </div>
       </article>
 
       <article class="b-card b-card--statement">
         <p class="b-card__head mono">Платим вовремя</p>
-        <div class="b-card__statement">
-          <p class="b-card__big">Без «завтра».</p>
-          <p class="mono mono--dim">Полный расчёт — на банковскую карту сразу после вахты</p>
-          <div class="pill-stat"><span class="pill-stat__dot" aria-hidden="true"></span><span class="mono">100% выплат без задержек</span></div>
-        </div>
+        <p class="p-answer">100%</p>
+        <p class="mono mono--dim p-text">выплат без задержек. Полный расчёт — на банковскую карту сразу после вахты</p>
+        <div class="p-graph p-plate"><p class="b-card__big">Без «завтра».</p></div>
       </article>
 
       <article class="b-card b-card--return">
         <p class="b-card__head mono">Возвращаются</p>
-        <div class="people" aria-hidden="true"></div>
-        <div class="b-card__num b-card__num--sm"><span data-count="90">90</span><small>%</small></div>
-        <p class="mono mono--dim b-card__aside">сотрудников приходят на следующую вахту и приводят друзей</p>
+        <div class="b-card__num b-card__num--sm p-answer"><span data-count="90">90</span><small>%</small></div>
+        <p class="mono mono--dim b-card__aside p-text">сотрудников возвращаются на следующую вахту и приводят друзей</p>
+        <div class="people p-graph" aria-hidden="true"></div>
       </article>
     </section>
-
-    <!-- бегущая строка принципов -->
-    <div class="slogans" aria-hidden="true">
-      <div class="slogans__track">
-        <span>Жильё рядом со складом</span><span>Официальное оформление</span><span>Аванс после 7 смен</span><span>Обучаем на месте</span><span>Оформление в день обращения</span>
-      </div>
-    </div>
 
     <!-- ============ КАК ПРОХОДИТ ВАХТА (sticky) ============ -->
     <section class="srow" id="process" data-srow="pick,trip,stay,pay" aria-labelledby="process-title">
@@ -442,6 +438,13 @@
     </section>
 
     <!-- ============ ПУТЬ И ГЕОГРАФИЯ ============ -->
+    <!-- бегущая строка принципов: отдельно от красных рисунков блока цифр (выбор 02.12) -->
+    <div class="slogans" aria-hidden="true">
+      <div class="slogans__track">
+        <span>Жильё рядом со складом</span><span>Официальное оформление</span><span>Аванс после 7 смен</span><span>Обучаем на месте</span><span>Оформление в день обращения</span>
+      </div>
+    </div>
+
     <section class="journey" aria-labelledby="journey-title">
       <header class="journey__head">
         <div class="kicker kicker--dark reveal">
@@ -982,6 +985,7 @@
   <script src="js/maps-menu.js?v=20261025a"></script>
   <script src="js/object-orbit-scene.js?v=20261203-traffic2"></script>
   <script src="js/object-orbit.js?v=20261203-traffic2"></script>
+  <script src="js/figures-card.js?v=20261204-shakhmatka1"></script>
   <script src="js/main.js?v=20261201-fix4"></script>
   <script src="js/payslip-sphere.js?v=20261130-sphere-sound1" defer></script>
   <script src="js/calc-data.js?v=20261028a"></script>

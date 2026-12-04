@@ -1,0 +1,347 @@
+/* =====================================================================
+   Блок цифр «шахматка» с дебетовой картой в колонке 100% (выбор 02.12, на сайте с 04.12).
+   Собран из примерки design-9: pages.css (правила блока), v3.css, pay/karta.css, figs/shakhmatka.css —
+   в том же порядке и с тем же весом селекторов. Размеры и подписи заданы только внутри .bento.
+   Карту рисует js/figures-card.js.
+   ===================================================================== */
+
+/* ---------- роли: размеры текста и цвета, только внутри блока ---------- */
+html[data-fonts] .bento {
+  /* мелкие размеры на экранах больше 1833×1015 растут слабо, крупные — вместе с экраном */
+  --p-grow: max(0px, 1rem - 16.24px);
+  --p-12: calc(12px + var(--p-grow) * .3);
+  --p-13: calc(13px + var(--p-grow) * .3);
+  --p-15: calc(15px + var(--p-grow) * .35);
+  --p-17: calc(clamp(16px, 13.4px + .2vw, 17px) + var(--p-grow) * .5);
+  --p-22: calc(clamp(20px, 14.7px + .4vw, 22px) + var(--p-grow) * 1.1);
+  --p-32: calc(clamp(26px, 11.9px + 1.1vw, 32px) + var(--p-grow) * 1.9);
+  --p-40: calc(clamp(32px, 12.6px + 1.5vw, 40px) + var(--p-grow) * 2.4);
+  --p-52: calc(clamp(40px, 11.7px + 2.2vw, 52px) + var(--p-grow) * 3.2);
+  --p-80: calc(clamp(58px, 6.7px + 4vw, 80px) + var(--p-grow) * 4.9);
+  --p-108: calc(clamp(84px, 27.5px + 4.4vw, 108px) + var(--p-grow) * 6.6);
+  --p-quote: var(--p-52);
+  --p-input: var(--p-15);
+
+  --p-red: #C41718;
+  --p-ink: #121212;
+  --p-light: #F4F4F4;
+  --p-d2: rgba(255, 255, 255, .68);   /* вторичный текст на тёмном */
+  --p-l2: rgba(0, 0, 0, .64);         /* вторичный текст на светлом */
+  --p-sub: var(--p-d2);
+  --p-line: rgba(255, 255, 255, .16);
+
+  --p-head-ls: -.025em;
+  --p-btn-h: calc(54px + var(--p-grow) * .9);
+  --p-btn2-h: calc(46px + var(--p-grow) * .7);
+  --p-icon: calc(44px + var(--p-grow) * .7);
+
+  --paper: #F4F4F4;
+  --r-sheet: calc(30px + var(--p-grow) * 1.8);
+  --r-tile: 16px;
+}
+@media (max-width: 900px) {
+  html[data-fonts] .bento {
+    --p-17: 16px; --p-22: 20px; --p-32: 24px; --p-40: 28px; --p-52: 40px;
+    --p-80: clamp(34px, 26px + 3.6vw, 58px);
+    --p-108: clamp(40px, 26px + 5.4vw, 74px);
+    --p-quote: var(--p-40);
+    --p-input: 16px;
+    --r-sheet: 24px;
+  }
+}
+html[data-fonts] :where(main .bento) { letter-spacing: 0; font-variant-numeric: lining-nums; }
+
+/* ---------- подписи ---------- */
+html[data-fonts] :where(main .bento) .mono { font-family: var(--f-text); font-size: var(--p-13); line-height: 1.4; font-weight: 500; letter-spacing: .01em; text-transform: none; font-variant-numeric: lining-nums tabular-nums; }
+html[data-fonts] :where(main .bento) .mono--dim { opacity: 1; color: var(--p-sub); }
+
+/* ---------- 8. Четыре показателя: общие линии ----------
+   строки: название → ответ → пояснение → рисунок; ряды общие для всех четырёх (subgrid) */
+html[data-fonts] .bento { width: calc(100% - 2 * var(--gut)); max-width: var(--page); padding: 0 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: clamp(1.5rem, 2.2vw, 2.5rem); row-gap: 0; }
+html[data-fonts] .bento > .b-card { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; min-height: 0; padding: 1rem 0 0; border-top: 2px solid rgba(255, 255, 255, .24); text-align: left; }
+html[data-fonts] .bento > .b-card + .b-card::before { content: none; }
+html[data-fonts] main .b-card__head { grid-row: 1; text-align: left; font-size: var(--p-15); font-weight: 600; color: #fff; }
+html[data-fonts] .b-card .p-answer { grid-row: 2; display: block; margin: 2.25rem 0 0; font-family: var(--f-display); font-size: var(--p-52); font-weight: 800; letter-spacing: var(--p-head-ls); line-height: 1; color: #fff; white-space: nowrap; font-variant-numeric: lining-nums proportional-nums; }
+html[data-fonts] .b-card .p-answer :is(small, .b-card__dash) { font-size: inherit; letter-spacing: inherit; color: inherit; }
+html[data-fonts] main .b-card .p-text { grid-row: 3; margin: .875rem 0 0; max-width: 20rem; font-size: var(--p-15); font-weight: 500; line-height: 1.4; color: var(--p-d2); text-wrap: pretty; }
+html[data-fonts] .b-card .p-graph { grid-row: 4; align-self: end; margin: 2.5rem 0 0; }
+
+html[data-fonts] .clock.p-graph { display: flex; align-items: flex-end; justify-content: flex-start; gap: clamp(.625rem, 1.1vw, 1.25rem); padding: 0; }
+html[data-fonts] .clock svg { width: 8.625rem; height: 8.625rem; flex: none; margin: .5rem .25rem .5rem 0; }
+html[data-fonts] .clock__ticks text { font-family: var(--f-text); font-size: 17.8px; /* единицы SVG: на экране 12 px */ font-weight: 500; fill: rgba(255, 255, 255, .68); }
+html[data-fonts] .clock__ticks text.is-start { fill: #fff; font-weight: 700; }
+html[data-fonts] main .clock__legend { margin: 0; gap: .625rem; font-size: var(--p-13); }
+html[data-fonts] .clock__legend b { font-weight: inherit; }
+html[data-fonts] .clock__legend span { display: grid; grid-template-columns: 8px auto; column-gap: .5rem; align-items: center; opacity: .62; }
+html[data-fonts] .clock__legend span.is-on { opacity: 1; font-weight: 600; }
+html[data-fonts] .clock__legend i, html[data-fonts] .clock__legend i.n { width: 8px; height: 8px; margin: 0; border-radius: 50%; }
+
+html[data-fonts] .weekbars { margin: 0; height: 6.75rem; gap: 8px; }
+html[data-fonts] .weekbars i { border-radius: 8px; background: rgba(255, 255, 255, .22); }
+html[data-fonts] .weekbars i.final { background: var(--p-red); }
+html[data-fonts] main .weekbars__cap { margin-top: .625rem; gap: 8px; font-size: var(--p-13); text-align: left; }
+html[data-fonts] main .weekbars__cap span:last-child { color: #fff; font-weight: 600; }
+
+html[data-fonts] .p-plate { display: flex; flex-direction: column; justify-content: space-between; gap: .75rem; height: 8.75rem; padding: 1rem 1.125rem; border-radius: 16px; background: var(--p-red); color: #fff; }
+html[data-fonts] .p-plate .b-card__big { font-size: var(--p-32); font-weight: 800; letter-spacing: var(--p-head-ls); line-height: 1; color: #fff; white-space: nowrap; }
+html[data-fonts] main .b-card--statement .p-plate .mono--dim { order: -1; max-width: none; font-size: var(--p-15); font-weight: 500; line-height: 1.35; color: #fff; text-wrap: pretty; }
+
+html[data-fonts] .b-card--return .people { grid-template-columns: repeat(5, 2rem); gap: .625rem; margin-left: -.24rem; }
+html[data-fonts] .people i.off::before, html[data-fonts] .people i.off::after { background: rgba(255, 255, 255, .3); }
+@media (max-width: 1080px) {
+  html[data-fonts] .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; row-gap: 0; }
+  html[data-fonts] .bento > .b-card { padding-bottom: 3rem; }
+}
+@media (max-width: 900px) {
+  /* показатели: всё по левому краю, рисунок часов и человечков — справа от ответа */
+  html[data-fonts] .bento { grid-template-columns: minmax(0, 1fr); padding-inline: .375rem; }
+  html[data-fonts] .bento > .b-card { grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); padding-bottom: 2.5rem; }
+  html[data-fonts] .bento > .b-card::before { content: none !important; }
+  html[data-fonts] .b-card .p-answer { margin-top: 1.25rem; }
+  html[data-fonts] main .b-card .p-text { margin-top: .5rem; }
+  html[data-fonts] .b-card .p-graph { margin-top: 1.5rem; }
+  html[data-fonts] .bento > .b-card--clock, html[data-fonts] .bento > .b-card--return { grid-template-columns: minmax(0, 1fr) 9.5rem; column-gap: 1rem; }
+  html[data-fonts] .b-card--clock > :not(.clock, .b-card__head), html[data-fonts] .b-card--return > :not(.people, .b-card__head) { grid-column: 1; }
+  html[data-fonts] :is(.b-card--clock, .b-card--return) .b-card__head { grid-column: 1 / -1; }
+  html[data-fonts] .b-card--clock { grid-template-rows: auto auto 1fr auto !important; }
+  html[data-fonts] .clock.p-graph { display: contents; }
+  html[data-fonts] .clock svg { grid-column: 2; grid-row: 2 / span 2; justify-self: end; width: 8.5rem; height: 8.5rem; margin: 1.25rem .5rem .5rem 0; }
+  html[data-fonts] main .clock__legend { grid-column: 1 / -1; grid-row: 4; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+  html[data-fonts] .b-card--return .people.p-graph { grid-column: 2; grid-row: 2 / span 2; align-self: center; justify-self: end; grid-template-columns: repeat(5, 1.5rem); gap: .5rem; margin: 1.25rem -.18rem 0 0; }
+  html[data-fonts] .weekbars { height: 5.5rem; }
+  html[data-fonts] .p-plate { height: auto; min-height: 7.25rem; }
+  html[data-fonts] .p-plate .b-card__big { font-size: var(--p-40); }
+}
+
+/* =====================================================================
+   Тихие цифры: без линий сверху и названий колонок
+   ===================================================================== */
+/* без линий сверху и без названий колонок: смысл названия перенесён в пояснение */
+html[data-fonts] .bento > .b-card { border-top: 0; padding-top: 0; }
+html[data-fonts] main .bento .b-card__head { display: none; }
+html[data-fonts] .bento .b-card .p-answer { margin-top: 0; }
+html[data-fonts] main .bento .b-card .p-text { color: rgba(255, 255, 255, .68); }
+
+/* часы: без списка времени; красный в рисунках как раньше */
+html[data-fonts] main .bento .clock__legend { display: none; }
+html[data-fonts] .bento .clock__night { stroke: rgba(255, 255, 255, .22); }
+
+/* аванс: столбик расчёта красный, как раньше */
+
+/* выплаты: «Без „завтра“» — строка текста без красной плашки */
+html[data-fonts] .bento .p-plate { justify-content: flex-end; height: auto; min-height: 0; padding: 0; border-radius: 0; background: none; }
+html[data-fonts] .bento .p-plate .b-card__big { font-size: var(--p-40); }
+
+/* возвращаются: красные фигуры, одна серая */
+html[data-fonts] .bento .people i.off::before, html[data-fonts] .bento .people i.off::after { background: rgba(255, 255, 255, .22); }
+
+/* блок цифр сам отделяется от шагов, раз ленты под ним нет */
+html[data-fonts] .bento { margin-bottom: clamp(4.5rem, 6.5vw, 7rem); }
+
+@media (max-width: 760px) {
+  html[data-fonts] .bento { margin-bottom: 3.5rem; }
+  html[data-fonts] .bento .b-card--statement .p-plate { margin-top: .875rem; }
+  html[data-fonts] .bento > .b-card--statement { padding-bottom: 3.5rem; }
+}
+
+/* =====================================================================
+   «Карта». Рисунок колонки 100% (pay/karta.js строит svg).
+   Вид A: «Без „завтра“.» над картой. Вид B (?karta=b): лозунг напечатан на карте внизу слева.
+   Кладётся до figs/*.css.
+   ===================================================================== */
+
+html[data-fonts] main .bento .p-graph.pay-karta-plate {
+  --karta-h: 56;            /* нижняя граница высоты карты, px */
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 16px;
+  height: auto; min-height: 0; min-width: 0; padding: 0; border-radius: 0; background: none;
+}
+html[data-fonts] main .bento.pay-karta-on .p-plate.pay-karta-plate .b-card__big { font-size: 28px; line-height: 1; white-space: nowrap; }
+
+.pay-karta { position: relative; flex: none; --pay-c: #C41718; will-change: transform, opacity; }
+.pay-karta__svg { display: block; overflow: visible; }
+.pay-karta__body { fill: #262626; }                                  /* графит: светлее фона #121212, темнее серых столбиков */
+.pay-karta__cut { fill: var(--pay-c); transition: fill .4s ease; }   /* косой срез в углу, как на плакатах брендбука */
+.pay-karta__chip-b { fill: rgba(255, 255, 255, .42); }               /* «домашний» серый рисунков блока */
+.pay-karta__chip-l { fill: #262626; }
+.pay-karta__arc { fill: none; stroke: #fff; stroke-opacity: .55; stroke-linecap: round; }
+.pay-karta__dots circle { fill: rgba(255, 255, 255, .42); }
+.pay-karta__mark { transition: opacity .4s ease; }
+.pay-karta[data-tone="mute"] .pay-karta__mark { opacity: .35; }
+
+/* вид B: лозунг на карте, внизу слева, на уровне точек номера */
+html[data-fonts] main .bento.pay-karta--b .pay-karta > .b-card__big {
+  position: absolute; left: var(--karta-pad); bottom: calc(var(--karta-h) * .12); margin: 0;
+  font-size: calc(var(--karta-h) * .155) !important; line-height: 1; color: #fff; white-space: nowrap; pointer-events: none;
+}
+
+@media (min-width: 761px) { html[data-fonts] main .bento.pay-karta--b .pay-karta__dots { display: none; } }
+
+@media (min-width: 1081px) and (max-width: 1280px) {
+  html[data-fonts] main .bento.pay-karta-on .p-plate.pay-karta-plate .b-card__big { font-size: 26px; }
+}
+@media (max-width: 760px) {
+  html[data-fonts] main .bento.pay-karta-on .p-plate.pay-karta-plate .b-card__big { font-size: 26px; }
+}
+
+/* ---------- «Шахматка» ----------
+   компьютер: колонка 3 — цифра → подпись → рисунок внизу, как циферблат в колонке 1; рост — по циферблату */
+@media (min-width: 1081px) {
+  html[data-fonts] main .bento.pay-karta--shakhmatka > .b-card--statement > .p-graph.pay-karta-plate { grid-column: 1; grid-row: 3 / span 3; align-self: end; margin: var(--sk-in) 0 calc(var(--p-15) * .34); --karta-fit: clock; }
+  html[data-fonts] main .bento.pay-karta--shakhmatka > .b-card--statement > :is(.p-answer, .p-text) { grid-column: 1; }
+}
+/* 2×2: над «100%», ростом с фигурки соседней карточки */
+@media (min-width: 761px) and (max-width: 1080px) {
+  html[data-fonts] main .bento.pay-karta--shakhmatka > .b-card--statement > .p-graph.pay-karta-plate { --karta-fit: people; }
+}
+/* телефон: справа в колонке 136, как циферблат в строке 1; вид A — лозунг в две строки над картой */
+@media (max-width: 760px) {
+  html[data-fonts] main .bento.pay-karta--shakhmatka > .b-card--statement > .p-graph.pay-karta-plate {
+    --karta-fit: side; --karta-h: 60; gap: 12px;
+    grid-column: 2; grid-row: 1 / span 2; align-self: end; justify-self: stretch; width: var(--sk-side); margin: 0 !important;
+  }
+  html[data-fonts] main .bento.pay-karta--shakhmatka.pay-karta-on .p-plate.pay-karta-plate .b-card__big { line-height: 1.05; white-space: normal; }
+  /* вид B на телефоне: карта мала для лозунга — он остаётся над картой */
+  html[data-fonts] main .bento.pay-karta--shakhmatka.pay-karta--b .pay-karta > .b-card__big { position: static; font-size: 26px !important; margin-bottom: 12px; white-space: normal; line-height: 1.05; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pay-karta, .pay-karta__cut, .pay-karta__mark { transition: none; }
+}
+
+/* =====================================================================
+   «Шахматка». Четыре показателя без линий и подложек.
+   Колонки 1 и 3: цифра → подпись → рисунок внизу. Колонки 2 и 4: рисунок вверху → цифра → подпись.
+   Колонки разделяет только пустота: между колонками в 3–5 раз больше, чем внутри колонки.
+   Кладётся после pages.css и v3.css. Новых элементов нет, наведение ничего не меняет.
+   ===================================================================== */
+
+html[data-fonts] main .bento {
+  --sk-in: 24px;          /* текст ↔ рисунок внутри колонки */
+  --sk-g: 8.625rem;       /* высота рисунков: фигурки, столбики с подписями, циферблат */
+  --sk-num: var(--p-52);  /* размер цифр */
+}
+/* цифра начинается на .14 em ниже своей строки: рисунок, стоящий рядом сверху, сдвигаем на столько же */
+html[data-fonts] main .bento .b-card .p-answer { font-size: var(--sk-num); }
+html[data-fonts] main .bento .p-plate .b-card__big { font-size: calc(var(--sk-num) * .78); }
+
+/* ---------- компьютер: 4 колонки, 5 общих строк ----------
+   1 — цифры колонок 1 и 3        (рисунки колонок 2 и 4 занимают строки 1–3 и стоят сверху)
+   2 — подписи колонок 1 и 3
+   3 — свободная высота
+   4 — цифры колонок 2 и 4        (рисунки колонок 1 и 3 занимают строки 3–5 и стоят снизу)
+   5 — подписи колонок 2 и 4 */
+@media (min-width: 1081px) {
+  html[data-fonts] main .bento {
+    --sk-gap: clamp(56px, 72px + (100vw - 1280px) * .0723, 112px);            /* 72 на 1280, 112 на 1833 */
+    --sk-num: min(var(--p-52), (100cqi - 3 * var(--sk-gap)) * .2857 / 7.36);   /* «3 000–4 000 ₽» (7,26 em) влезает в колонку 1.2 из 4.2 */
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto auto;
+    column-gap: var(--sk-gap);
+    row-gap: 0;
+    --sk-clock: calc(var(--sk-g) + .5rem);   /* подпись в колонке 1 на строку короче, чем в 4: циферблат заполняет эту строку, видимый промежуток над «00» ≈ 24 px */
+  }
+  html[data-fonts] main .bento > .b-card { grid-row: 1 / span 5; grid-template-rows: subgrid; padding: 0; }
+  html[data-fonts] main .bento .b-card .p-text { margin-top: .875rem; }
+
+  /* колонки 1 и 3 */
+  html[data-fonts] main .bento > :is(.b-card--clock, .b-card--statement) > .p-answer { grid-row: 1; }
+  html[data-fonts] main .bento > .b-card--clock > .p-text { grid-row: 2; }
+  html[data-fonts] main .bento > .b-card--statement > .p-text { grid-row: 2 / span 2; align-self: start; }   /* лишняя строка подписи уходит в свободную высоту, а не раздвигает ряд */
+  html[data-fonts] main .bento > .b-card--clock > .p-graph { grid-row: 3 / span 3; align-self: end; margin: var(--sk-in) 0 0; }
+  html[data-fonts] main .bento > .b-card--statement > .p-graph { grid-row: 5; align-self: end; margin: 0; }
+  /* колонки 2 и 4 */
+  html[data-fonts] main .bento > :is(.b-card--pay, .b-card--return) > .p-graph { grid-row: 1 / span 3; align-self: start; margin: calc(var(--sk-num) * .14) 0 var(--sk-in); }
+  html[data-fonts] main .bento > :is(.b-card--pay, .b-card--return) > .p-answer { grid-row: 4; }
+  html[data-fonts] main .bento > :is(.b-card--pay, .b-card--return) > .p-text { grid-row: 5; }
+  html[data-fonts] main .bento > .b-card--return > .people.p-graph { margin-left: var(--sk-people-x); }
+}
+@media (min-width: 1834px) {
+  html[data-fonts] main .bento { --sk-gap: min(112px + (100vw - 1833px) * .092, 9rem); }   /* 120 на 1920 */
+}
+@media (min-width: 1081px) and (max-width: 1280px) {
+  html[data-fonts] main .bento { --sk-g: 8rem; padding-inline: calc(32px - var(--gut)); }   /* поля блока 32 px от края окна */
+}
+
+/* рисунки одной высоты (компьютер и 2×2) */
+@media (min-width: 761px) {
+  html[data-fonts] main .bento .weekbars { height: calc(var(--sk-g) - .625rem - 1.4 * var(--p-13)); }
+  /* низ цифр «12» = базовая линия последней строки подписей: «12» выступает за круг на 5 % размера, базовая линия подписи — на .34 кегля выше низа строки */
+  html[data-fonts] main .bento .clock svg { width: var(--sk-clock, var(--sk-g)); height: var(--sk-clock, var(--sk-g)); margin: 0 0 calc(var(--sk-clock, var(--sk-g)) * .05 + var(--p-15) * .34); }
+  html[data-fonts] main .bento .weekbars__cap span { white-space: nowrap; }
+  html[data-fonts] main .bento .b-card--return .people { grid-template-columns: repeat(5, calc((var(--sk-g) - .625rem) / 4)); }
+  html[data-fonts] main .bento { --sk-people-x: calc((var(--sk-g) - .625rem) / 4 * -.12); }   /* тело фигурки отступает на 12 % ширины: левый край тела — на оси колонки */
+}
+
+/* ---------- 761–1080: 2×2 ----------
+   верхняя пара: часы (текст сверху), аванс (рисунок сверху); нижняя пара наоборот:
+   выплаты (рисунок сверху), возвращаются (текст сверху) */
+@media (min-width: 761px) and (max-width: 1080px) {
+  html[data-fonts] main .bento {
+    --sk-gap: clamp(56px, 4.5rem + (100vw - 900px) * .1, 88px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+    column-gap: var(--sk-gap);
+    row-gap: clamp(56px, 7vw, 72px);
+    padding-inline: calc(32px - var(--gut));
+  }
+  /* у каждой карточки свои 5 строк; карточки пары растянуты на одну высоту, свободная высота — в строке 3 */
+  html[data-fonts] main .bento > .b-card { grid-row: auto; grid-template-rows: auto auto 1fr auto auto !important; grid-template-columns: minmax(0, 1fr) !important; column-gap: 0; padding: 0; }
+  html[data-fonts] main .bento > .b-card > * { grid-column: 1; }
+  html[data-fonts] main .bento .b-card .p-text { margin-top: .75rem; }
+
+  /* текст сверху: часы, возвращаются */
+  html[data-fonts] main .bento > :is(.b-card--clock, .b-card--return) > .p-answer { grid-row: 1; }
+  html[data-fonts] main .bento > :is(.b-card--clock, .b-card--return) > .p-text { grid-row: 2; }
+  html[data-fonts] main .bento > :is(.b-card--clock, .b-card--return) > .p-graph { grid-row: 3 / span 3; align-self: end; margin: var(--sk-in) 0 0; }
+  /* рисунок сверху: аванс, выплаты */
+  html[data-fonts] main .bento > :is(.b-card--pay, .b-card--statement) > .p-graph { grid-row: 1 / span 3; align-self: start; margin: calc(var(--sk-num) * .14) 0 var(--sk-in); }
+  /* «Без „завтра“.» короче рисунка: прижат к своей цифре, а не к верху пары — иначе он читается подписью к циферблату над ним */
+  html[data-fonts] main .bento > .b-card--statement > .p-graph { align-self: end; margin: 0 0 var(--sk-in); }
+  html[data-fonts] main .bento > :is(.b-card--pay, .b-card--statement) > .p-answer { grid-row: 4; }
+  html[data-fonts] main .bento > :is(.b-card--pay, .b-card--statement) > .p-text { grid-row: 5; }
+
+  /* вернуть рисунки из телефонной раскладки pages.css (там она начинается с 900 px) */
+  html[data-fonts] main .bento .clock.p-graph { display: flex; }
+  html[data-fonts] main .bento .clock svg { grid-column: auto; grid-row: auto; justify-self: auto; }
+  html[data-fonts] main .bento .b-card--return .people.p-graph { grid-column: 1; justify-self: start; align-self: end; gap: .625rem; margin: var(--sk-in) 0 5px var(--sk-people-x); }   /* низ фигурок = базовая линия подписи слева */
+}
+
+/* ---------- телефон: строки одна под другой ----------
+   1 и 3 — текст слева, рисунок справа; 2 — столбики над цифрой; 4 — фигурки слева, текст справа */
+@media (max-width: 760px) {
+  html[data-fonts] main .bento {
+    --sk-in: 16px;
+    --sk-side: 8.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 64px;
+  }
+  html[data-fonts] main .bento > .b-card { grid-template-rows: auto 1fr !important; column-gap: var(--sk-in); padding: 0 !important; max-width: 30rem; }   /* на 500–760 px рисунок не уезжает к дальнему краю */
+  html[data-fonts] main .bento .b-card .p-text { margin-top: .5rem; }
+
+  /* 1: часы */
+  html[data-fonts] main .bento > .b-card--clock { grid-template-columns: minmax(0, 1fr) var(--sk-side); }
+  html[data-fonts] main .bento > .b-card--clock > .p-answer { grid-column: 1; grid-row: 1; }
+  html[data-fonts] main .bento > .b-card--clock > .p-text { grid-column: 1; grid-row: 2; align-self: start; }
+  html[data-fonts] main .bento .clock svg { grid-column: 2; grid-row: 1 / span 2; justify-self: end; align-self: start; width: var(--sk-side); height: var(--sk-side); margin: calc(var(--sk-num) * .14 + 7px) 0 0; }   /* верх «00» = верх цифр */
+
+  /* 2: аванс */
+  html[data-fonts] main .bento > .b-card--pay { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto !important; }
+  html[data-fonts] main .bento > .b-card--pay > .p-graph { grid-row: 1; margin: 0 0 var(--sk-in); }
+  html[data-fonts] main .bento > .b-card--pay > .p-answer { grid-row: 2; }
+  html[data-fonts] main .bento > .b-card--pay > .p-text { grid-row: 3; }
+
+  /* 3: выплаты — «Без „завтра“.» справа, низ = последняя строка подписи */
+  html[data-fonts] main .bento > .b-card--statement { grid-template-columns: minmax(0, 1fr) var(--sk-side); }
+  html[data-fonts] main .bento > .b-card--statement > .p-answer { grid-column: 1; grid-row: 1; }
+  html[data-fonts] main .bento > .b-card--statement > .p-text { grid-column: 1; grid-row: 2; align-self: start; }
+  html[data-fonts] main .bento > .b-card--statement > .p-graph { grid-column: 2; grid-row: 1 / span 2; align-self: end; margin: 0 !important; }
+  html[data-fonts] main .bento .p-plate .b-card__big { font-size: 26px; line-height: 1.05; white-space: normal; }
+
+  /* 4: возвращаются — фигурки слева */
+  html[data-fonts] main .bento > .b-card--return { grid-template-columns: var(--sk-side) minmax(0, 1fr); }
+  html[data-fonts] main .bento > .b-card--return > .p-answer { grid-column: 2; grid-row: 1; }
+  html[data-fonts] main .bento > .b-card--return > .p-text { grid-column: 2; grid-row: 2; align-self: start; }
+  html[data-fonts] main .bento .b-card--return .people.p-graph { grid-column: 1; grid-row: 1 / span 2; align-self: start; justify-self: stretch;
+    grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; margin: calc(var(--sk-num) * .14) 0 0 -2.5px; }
+}
