@@ -1,21 +1,24 @@
 <!-- Содержимое страницы «Объекты и профессии» (objects.html). Каркас — меню, подвал, калькулятор, скрипты — берётся
      из index.html: страницу собирает tools/build_pages.py. «include: id» — секция с этим id из index.html. -->
     <!-- ============ ОБЪЕКТЫ И ПРОФЕССИИ ============ -->
-    <section class="objects" id="objects" aria-labelledby="objects-title">
-      <header class="sec-head">
-        <div class="kicker kicker--dark reveal">
-          <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
-          <span class="kicker__idx">(АС® — 04)</span>
-          <span class="kicker__title">Объекты и профессии</span>
-        </div>
-        <h1 class="sec-title sec-title--echo" id="objects-title" data-echo="Все объекты на одной сфере">Все объекты<br>на одной сфере</h1>
-        <p class="sec-lead reveal">Каждая светящаяся точка — склад или производство, куда мы выводим людей прямо сейчас. Выберите регион и профессию — в списке останутся только подходящие объекты, а сфера повернётся к выбранному.</p>
-      </header>
+    <!-- vision: заголовок и фильтры — на белом листе (как первый экран главной), сфера со списком — сразу под ним, в первом экране -->
+    <section class="objects objects--v" id="objects" aria-labelledby="objects-title">
+      <div class="vobj">
+        <header class="vobj__top">
+          <div class="kicker">
+            <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
+            <span class="kicker__idx">(АС® — 04)</span>
+            <span class="kicker__title">Объекты и профессии</span>
+          </div>
+          <h1 class="vobj__title" id="objects-title">Все объекты <span>на одной сфере</span></h1>
+          <p class="vobj__lead">Каждая светящаяся точка — склад или производство, куда мы выводим людей прямо сейчас. Выберите регион и профессию — в списке останутся только подходящие объекты, а сфера повернётся к выбранному.</p>
+        </header>
 
-      <div class="obj-regions" role="tablist" aria-label="Регион" data-obj-regions></div>
-      <!-- профессии — второй строкой фильтров: число — сколько объектов с этой профессией (в выбранном регионе) -->
-      <div class="obj-regions obj-profs" role="tablist" aria-label="Профессия" data-obj-profs></div>
-      <p class="obj-prof-note" data-obj-prof-note aria-live="polite"></p>
+        <div class="obj-regions" role="tablist" aria-label="Регион" data-obj-regions></div>
+        <!-- профессии — второй строкой фильтров: число — сколько объектов с этой профессией (в выбранном регионе) -->
+        <div class="obj-regions obj-profs" role="tablist" aria-label="Профессия" data-obj-profs></div>
+        <p class="obj-prof-note" data-obj-prof-note aria-live="polite"></p>
+      </div>
       <div class="objects__grid">
         <ol class="obj-list" role="listbox" aria-label="Объекты" data-obj-list></ol>
 

@@ -948,7 +948,10 @@
   function fitMapSphere() {
     var st = $('.objects__stage'), sp = $('[data-sphere="map"]');
     if (!st || !sp) return;
-    sp.style.width = Math.round(Math.min(st.clientWidth, st.clientHeight) * (isMobile() ? 1 : 0.92)) + 'px';
+    var size = Math.min(st.clientWidth, st.clientHeight) * (isMobile() ? 1 : 0.92);
+    // vision: на компьютере сфера целиком помещается в первый экран под белым листом с фильтрами
+    if (!isMobile() && st.closest('.objects--v')) { var room = window.innerHeight - (st.getBoundingClientRect().top + window.scrollY) - 24; if (room > 320) size = Math.min(size, room); }
+    sp.style.width = Math.round(size) + 'px';
   }
   fitMapSphere();
   window.addEventListener('resize', fitMapSphere);
