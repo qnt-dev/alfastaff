@@ -968,7 +968,17 @@
     function pt(h, r) { var a = (h / 24) * Math.PI * 2 - Math.PI / 2; return [C + Math.cos(a) * r, C + Math.sin(a) * r]; }
     function arc(h0, h1) { var a = pt(h0, R), b = pt(h1, R), large = ((h1 - h0 + 24) % 24) > 12 ? 1 : 0; return 'M' + a[0].toFixed(2) + ' ' + a[1].toFixed(2) + ' A' + R + ' ' + R + ' 0 ' + large + ' 1 ' + b[0].toFixed(2) + ' ' + b[1].toFixed(2); }
     var dayP = $('.clock__day', svg), nightP = $('.clock__night', svg);
-    function ring(s) { dayP.setAttribute('d', arc(8.06 + s, 19.94 + s)); nightP.setAttribute('d', arc(20.06 + s, 31.94 + s)); }
+    // vision: кольцо из 24 точек — по точке на час; дневные часы смены красные, ночные серые
+    var dotsG = document.createElementNS('http://www.w3.org/2000/svg', 'g'), dotsK = -1;
+    dotsG.setAttribute('class', 'clock__dots');
+    for (var dh = 0; dh < 24; dh++) { var dp = pt(dh + 0.5, R), c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', dp[0].toFixed(2)); c.setAttribute('cy', dp[1].toFixed(2)); c.setAttribute('r', '6.3'); c.dataset.h = dh; dotsG.appendChild(c); }
+    svg.insertBefore(dotsG, svg.firstChild);
+    function dots(s) {
+      var k = s < 0.5 ? 0 : 1;
+      if (k === dotsK) return; dotsK = k;
+      $$('circle', dotsG).forEach(function (c) { c.classList.toggle('is-day', ((+c.dataset.h + 0.5 - 8 - k + 24) % 24) < 12); });
+    }
+    function ring(s) { dayP.setAttribute('d', arc(8.06 + s, 19.94 + s)); nightP.setAttribute('d', arc(20.06 + s, 31.94 + s)); dots(s); }
     var ticks = '';
     for (var h = 0; h < 24; h++) {
       var a = pt(h, 94), b = pt(h, h % 6 ? 91 : 88);

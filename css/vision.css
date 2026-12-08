@@ -73,3 +73,30 @@
   .vobj__title { font-size: clamp(2rem, 9vw, 2.5rem); }
   .vobj__title span { display: block; }
 }
+
+/* ---------- блок цифр: все четыре рисунка — из точек (вместо циферблата-дуги, столбиков, карты и фигурок) ---------- */
+/* «12 часов»: кольцо из 24 точек, по точке на час — дневные часы смены красные */
+html[data-fonts] .bento .clock__day, html[data-fonts] .bento .clock__night, html[data-fonts] .bento .clock__ticks line, html[data-fonts] .bento .clock__track { display: none; }
+.clock__dots circle { fill: rgba(255, 255, 255, .2); transition: fill .35s ease; }
+.clock__dots circle.is-day { fill: var(--p-red, #c41718); }
+/* «Аванс»: столбики — колонки точек, расчёт — красная колонка */
+html[data-fonts] .bento .weekbars i { border-radius: 0; background: radial-gradient(circle, rgba(255, 255, 255, .3) 0 2.6px, transparent 3.2px) 50% 100% / 8px 8px space; }   /* space — только целые точки, без обрезанного верхнего ряда */
+html[data-fonts] .bento .weekbars i.final { background-image: radial-gradient(circle, var(--p-red, #c41718) 0 2.6px, transparent 3.2px); }
+/* «100 %»: поле из 100 красных точек, под ним — «Без „завтра“» */
+.vdots100 { display: grid; grid-template-columns: repeat(10, 1fr); width: var(--vd, 5.875rem); aspect-ratio: 1; flex: none; }
+.vdots100 i { border-radius: 50%; background: var(--p-red, #c41718); transform: scale(.64); transition: transform .45s var(--ease); transition-delay: calc(var(--i) * 7ms); }
+.b-card:not(.is-in) .vdots100 i { transform: scale(0); }
+html[data-fonts] main .bento .b-card--statement .vdots100 { --vd: calc(var(--sk-clock, var(--sk-g, 8.625rem)) - 44px); }
+/* «90 %»: десять точек-людей, девять красных */
+html[data-fonts] .bento .people i::after { content: none; }
+html[data-fonts] .bento .people i::before { top: 50%; width: 84%; transform: translate(-50%, -50%); }
+html[data-fonts] .bento .people i.off::before { background: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .32); }
+@media (max-width: 760px) {
+  html[data-fonts] main .bento .b-card--statement .vdots100 { --vd: 5.5rem; order: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .vdots100 i { transition: none; } .b-card:not(.is-in) .vdots100 i { transform: scale(.64); } }
+
+/* ---------- меньше шума: подписи и вопросы — обычным текстом, а не моноширинными заглавными ---------- */
+html[data-fonts] .faq summary .mono:nth-child(2) { font-family: var(--f-display); font-size: 1.0625rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.03em; text-transform: none; }
+html[data-fonts] .sr__facts li, html[data-fonts] .sr__cap { font-family: var(--f-text); font-size: 0.8125rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; text-transform: none; }
+html[data-fonts] .sr__facts li::before { background: var(--accent); opacity: 1; top: .5em; }
