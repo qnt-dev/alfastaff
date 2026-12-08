@@ -1131,7 +1131,7 @@
     }).join('');
     $$('[data-tab-btn]', form).forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.tabBtn); }); });
     $$('[data-tab]').forEach(function (a) { a.addEventListener('click', function () { setTab(a.dataset.tab); }); });
-    setTab('job');
+    setTab(document.documentElement.dataset.page === 'business' ? 'business' : 'job');   // vision: на «Бизнесу» — сразу «Нужен персонал»
     var phone = $('input[name="phone"]', form);
     phone.addEventListener('input', function () {
       var d = phone.value.replace(/\D/g, '');

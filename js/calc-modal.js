@@ -40,6 +40,7 @@
     var version = ++opening;
     clearTimeout(closeTimer); closeTimer = 0;
     opener = e && e.currentTarget || document.activeElement;
+    if (opener && opener.dataset && opener.dataset.calcTab) tab(opener.dataset.calcTab);   // vision: «Нужен персонал» со страницы «Бизнесу»
     cm.classList.add('is-preparing');
     cm.hidden = false;
     if (AS.lenis) AS.lenis.stop();

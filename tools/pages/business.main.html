@@ -1,4 +1,5 @@
-<!-- Содержимое страницы «Бизнесу» (business.html). Каркас — из index.html, собирает tools/build_pages.py. -->
+<!-- Содержимое страницы «Бизнесу» (business.html). Каркас — из index.html, собирает tools/build_pages.py.
+     vision: услуги → наш путь и карта → клиенты → принципы → как начать → вопросы бизнеса → заявка («Нужен персонал»). -->
     <!-- ============ УСЛУГИ ДЛЯ БИЗНЕСА — «Маршрут»: четыре формата по шкале «сколько берём на себя», от разового подбора до участка под ключ ============ -->
     <section class="sr" id="services" aria-labelledby="services-title">
       <div class="sr__sheet">
@@ -52,7 +53,7 @@
       </div>
     </section>
 
-    <!-- ============ НАШ ПУТЬ — с главной (vision): история и офисы ============ -->
+    <!-- ============ НАШ ПУТЬ — история, офисы, карта ============ -->
     <section class="journey" id="journey" aria-labelledby="journey-title">
       <header class="journey__head">
         <div class="kicker kicker--dark reveal">
@@ -73,6 +74,11 @@
         <li><span class="timeline__when mono">Сегодня</span><span class="timeline__what"><span data-objects-count>22 объекта</span></span><p>Склады и производства <span data-regions-in>в 4 регионах: Москва и МО, Татарстан, Нижегородская обл., Владимир.</span></p></li>
       </ol>
 
+      <div class="geo">
+        <div class="geo__nav" data-geo-nav aria-label="Регион на карте"></div>
+        <canvas class="geo__canvas" aria-label="Карта: объекты Альфа-Стафф в Москве и области, в Татарстане, в Нижегородской области, во Владимире; офисы: Москва, Казань, Нижний Новгород" role="img"></canvas>
+        <div class="geo__legend mono"><span><i class="hq"></i>Головной офис</span><span><i class="of"></i>Офисы</span><span><i class="ro"></i>Едут к нам из регионов</span></div>
+      </div>
 
       <div class="journey__cta">
         <p class="journey__cta-title"><span class="dim">Помогаем людям найти работу,</span><br>а бизнесу — людей</p>
@@ -80,7 +86,35 @@
       </div>
     </section>
 
-    <!-- ============ ПРИНЦИПЫ — с главной (vision) ============ -->
+    <!-- ============ НАМ ДОВЕРЯЮТ — компании, на чьи склады и производства выводим людей (список — как в строке первого экрана) ============ -->
+    <section class="vclients" id="clients" aria-labelledby="clients-title">
+      <div class="vclients__sheet">
+        <header class="vclients__head">
+        <div class="kicker reveal">
+          <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
+          <span class="kicker__idx">(АС® — 00)</span>
+          <span class="kicker__title">Нам доверяют</span>
+        </div>
+          <h2 class="vclients__title" id="clients-title">Компании, которые<br>нам доверяют</h2>
+          <a class="btn btn--black" href="#contact" data-tab="business"><span class="scramble" data-text="Стать партнёром">Стать партнёром</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
+        </header>
+        <ul class="vclients__list">
+          <li>Яндекс</li>
+          <li>ОЗОН</li>
+          <li>FM Logistic</li>
+          <li>Лемана Про</li>
+          <li>СДЭК</li>
+          <li>Детский Мир</li>
+          <li>Major</li>
+          <li>Стародворские колбасы</li>
+          <li>ВЮРТ</li>
+          <li>Форум-Авто</li>
+          <li>Золотое Яблоко</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ ПРИНЦИПЫ ============ -->
     <section class="split split--single" id="principles" data-split="principles" style="--steps:1" aria-labelledby="principles-title">
       <div class="split__sticky">
         <div class="split__sheet">
@@ -109,6 +143,83 @@
               <div><span class="mono mono--dim">003.</span><b>Лидерство</b><p>Внутренняя мотивация быть первыми во всём, что делаем.</p></div>
             </div>
             <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Принцип: подбираем правильных людей и оформляем всё по закону."></span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ КАК НАЧАТЬ — четыре шага от заявки до людей на смене ============ -->
+    <section class="vstart" id="start" aria-labelledby="start-title">
+      <header class="journey__head">
+        <div class="kicker kicker--dark reveal">
+          <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
+          <span class="kicker__idx">(АС® — 00)</span>
+          <span class="kicker__title">Как начать</span>
+        </div>
+        <div>
+          <h2 class="journey__title" id="start-title"><span class="dim">Как начать:</span> от заявки до первой смены</h2>
+          <p class="sec-lead reveal">Отдел продаж ведёт заказчика от первого звонка до выхода людей на объект.</p>
+        </div>
+      </header>
+      <ol class="vstart__steps">
+          <li class="vstart__step">
+            <span class="vstart__n">01</span>
+            <h3 class="vstart__t">Заявка</h3>
+            <p class="vstart__x">Выберите услугу и сколько людей нужно — в форме ниже или по телефону отдела продаж.</p>
+            <p class="vstart__go"><a href="tel:+79683211020">+7 968 321-10-20</a></p>
+          </li>
+          <li class="vstart__step">
+            <span class="vstart__n">02</span>
+            <h3 class="vstart__t">Расчёт команды</h3>
+            <p class="vstart__x">Калькулятор «Нужен персонал» покажет потребность на одной смене и численность команды.</p>
+            <p class="vstart__go"><button type="button" data-calc-open data-calc-tab="biz">Открыть калькулятор</button></p>
+          </li>
+          <li class="vstart__step">
+            <span class="vstart__n">03</span>
+            <h3 class="vstart__t">Условия</h3>
+            <p class="vstart__x">Обсуждаем объект, смены и сроки выхода. Условия фиксируем в договоре.</p>
+          </li>
+          <li class="vstart__step">
+            <span class="vstart__n">04</span>
+            <h3 class="vstart__t">Люди на смене</h3>
+            <p class="vstart__x">Подбираем людей, привозим и заселяем рядом с объектом. Оформление, документы и выплаты — на нас.</p>
+          </li>
+      </ol>
+    </section>
+
+    <!-- ============ ВОПРОСЫ БИЗНЕСА (sticky) ============ -->
+    <section class="split split--faq" id="biz-faq" data-split="faq" style="--steps:1" aria-labelledby="biz-faq-title">
+      <div class="split__sticky">
+        <div class="split__sheet">
+          <div class="split__media">
+            <canvas class="morph" data-morph="faq" aria-hidden="true"></canvas>
+            <div class="split__media-inner">
+              <div class="kicker kicker--dark">
+                <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
+                <span class="kicker__idx">(АС® — 05)</span>
+                <span class="kicker__title">Вопросы бизнеса</span>
+              </div>
+              <h2 class="split__title" id="biz-faq-title">Ответы<br>для бизнеса</h2>
+              <p class="split__lead">Коротко о том, как мы работаем с заказчиками.</p>
+              <a class="btn btn--glass" href="tel:+79683211020"><span class="scramble" data-text="Отдел продаж">Отдел продаж</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
+            </div>
+          </div>
+
+          <div class="split__badge" aria-hidden="true">
+            <svg class="split__ring" viewBox="0 0 100 100"><defs><path id="ring-bfaq" d="M50 50m-38 0a38 38 0 1 1 76 0a38 38 0 1 1 -76 0" /></defs><text><textPath href="#ring-bfaq">БИЗНЕСУ • ОТВЕТЫ • БИЗНЕСУ • ОТВЕТЫ • БИЗНЕСУ • ОТВЕТЫ •</textPath></text></svg>
+            <svg class="split__badge-mark" viewBox="0 0 64 64"><use href="#mark-sm" /></svg>
+          </div>
+
+          <div class="split__steps split__steps--static">
+            <div class="faq" data-faq>
+              <details open><summary><span class="mono mono--dim">001.</span><span class="mono">Какие форматы работы?</span><i aria-hidden="true"></i></summary><p>Четыре. Рекрутинг — подбираем и выводим людей на ваш объект. Аутстаффинг — люди работают у вас, а числятся у нас. Лизинг — опытные сотрудники из нашего штата на нужный срок. Аутсорсинг — берём участок работ целиком и отвечаем за результат.</p></details>
+              <details><summary><span class="mono mono--dim">002.</span><span class="mono">Кто оформляет сотрудников?</span><i aria-hidden="true"></i></summary><p>Мы. Оформляем официально — как самозанятых, по договору оказания услуг. Документы — в строгом соответствии с законодательством РФ. Кадровый учёт, договоры, расчёт и выплаты — на Альфа-Стафф.</p></details>
+              <details><summary><span class="mono mono--dim">003.</span><span class="mono">Каких специалистов подбираете?</span><i aria-hidden="true"></i></summary><p>Комплектовщиков, упаковщиков, сортировщиков, водителей высотного штабелёра, операторов возвратов, фасовщиков и грузчиков. Опыт и удостоверение нужны только водителям штабелёра — остальных обучаем прямо на складе.</p></details>
+              <details><summary><span class="mono mono--dim">004.</span><span class="mono">Где живут люди и как добираются?</span><i aria-hidden="true"></i></summary><p>Бесплатно — в хостелах и общежитиях рядом с объектом: до работы пешком или на корпоративном транспорте. Помогаем купить билеты и компенсируем дорогу до 10 000 ₽ при вахте от 30 смен.</p></details>
+              <details><summary><span class="mono mono--dim">005.</span><span class="mono">В каких регионах работаете?</span><i aria-hidden="true"></i></summary><p><span data-objects-count>22 объекта</span> <span data-regions-in>в 4 регионах: Москва и МО, Татарстан, Нижегородская обл., Владимир.</span> Офисы — в Москве (головной), Казани и Нижнем Новгороде. Люди едут к нам из регионов.</p></details>
+              <details><summary><span class="mono mono--dim">006.</span><span class="mono">Как вы удерживаете людей?</span><i aria-hidden="true"></i></summary><p>90 % сотрудников возвращаются на следующую вахту и приводят друзей. Выплаты — без задержек, замены и ротация — без простоев.</p></details>
+            </div>
+            <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Не нашли ответ — отдел продаж: +7 968 321-10-20"></span></p>
           </div>
         </div>
       </div>

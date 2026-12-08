@@ -1,0 +1,41 @@
+/* ============ ВЕТКА vision — новые блоки и общий визуальный язык «точка» ============
+   Каждая точка на сайте — объект, офис или человек. Стили этого файла подключаются после всех остальных. */
+
+/* ---------- «Бизнесу»: компании, которые нам доверяют — белый лист, названия через красные точки ---------- */
+.vclients { padding: 0 var(--gut); margin-top: var(--gut); }
+.vclients__sheet { background: var(--sheet); color: var(--ink); border-radius: var(--r-sheet); padding: clamp(3.5rem, 6vw, 6rem) clamp(1.25rem, 4vw, 3.75rem) clamp(3.5rem, 6vw, 5.5rem); }
+.vclients__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.75rem 2.5rem; }
+.vclients__head .kicker { grid-column: 1 / -1; }
+.vclients__title { font-family: var(--f-display); font-weight: 600; font-size: clamp(2.25rem, 4.4vw, 4.25rem); line-height: 1; letter-spacing: -0.05em; }
+.vclients__list { margin: clamp(2.5rem, 5vw, 4.5rem) 0 0; padding: clamp(1.5rem, 3vw, 2.5rem) 0 0; list-style: none; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center;
+  font-family: var(--f-display); font-weight: 600; font-size: clamp(1.625rem, 3.4vw, 3.25rem); line-height: 1.18; letter-spacing: -0.045em; }
+.vclients__list li { display: inline-flex; align-items: center; white-space: nowrap; }
+.vclients__list li::after { content: ''; width: .2em; height: .2em; margin: 0 .42em; border-radius: 50%; background: var(--accent); }
+.vclients__list li:last-child::after { content: none; }
+.vclients__list li:nth-child(even) { color: var(--ink-3); }
+
+/* ---------- «Бизнесу»: как начать — четыре шага на одной пунктирной линии из точек ---------- */
+.vstart { padding: clamp(5rem, 9vw, 8.125rem) var(--gut) clamp(5.625rem, 10vw, 8.125rem); }
+.vstart__steps { max-width: var(--page); margin: clamp(3.5rem, 6vw, 5rem) auto 0; padding: 0 1.25rem; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; }
+.vstart__steps::before { content: ''; position: absolute; left: 2.375rem; width: calc((100% - 2.5rem) * .75); top: calc(1.125rem - 1px); height: 2px;
+  background: radial-gradient(circle, var(--accent) 0 1px, transparent 1.5px) 0 0 / 0.625rem 2px repeat-x; opacity: .85; }
+.vstart__step { position: relative; padding-right: 1.75rem; }
+.vstart__n { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--frame); border: 1px solid var(--accent);
+  font-family: var(--f-mono); font-size: var(--fs-mono); font-weight: 700; letter-spacing: -0.04em; color: #fff; }
+.vstart__step:last-child .vstart__n { background: var(--accent); box-shadow: 0 0 0.875rem rgba(196, 23, 24, .7); }
+.vstart__t { margin-top: 1.75rem; font-family: var(--f-display); font-weight: 600; font-size: clamp(1.25rem, 1.6vw, 1.5rem); line-height: 1.1; letter-spacing: -0.045em; color: #fff; }
+.vstart__x { margin-top: 0.875rem; max-width: 17.5rem; font-size: 0.875rem; line-height: 1.55; color: var(--w-2); }
+.vstart__go { margin-top: 1.25rem; }
+.vstart__go a, .vstart__go button { padding: 0 0 0.3rem; border: 0; border-bottom: 1px solid var(--accent); background: none; color: #fff; cursor: pointer;
+  font-family: var(--f-mono); font-size: var(--fs-mono); font-weight: 700; letter-spacing: -0.04em; text-transform: uppercase; }
+.vstart__go a:hover, .vstart__go button:hover { color: var(--accent); }
+@media (max-width: 900px) {
+  .vclients__head { grid-template-columns: minmax(0, 1fr); }
+  .vclients__list { font-size: clamp(1.25rem, 5.6vw, 2rem); }
+  .vstart__steps { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .vstart__steps::before { left: calc(1.25rem + 1.125rem - 1px); width: 2px; top: 0.5rem; bottom: 0.5rem; height: auto;
+    background: radial-gradient(circle, var(--accent) 0 1px, transparent 1.5px) 0 0 / 2px 0.625rem repeat-y; }
+  .vstart__step { padding: 0 0 0 3.5rem; }
+  .vstart__n { position: absolute; left: 0; top: -0.375rem; }
+  .vstart__t { margin-top: 0; }
+}
