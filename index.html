@@ -149,7 +149,7 @@
           <div class="trust reveal">
             <span class="trust__label mono">Компании, которые нам доверяют</span>
             <span class="trust__line" aria-hidden="true"></span>
-            <a class="trust__pill" href="#contact" data-tab="business"><span class="scramble" data-text="Стать партнёром">Стать партнёром</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
+            <a class="trust__pill" href="business.html"><span class="scramble" data-text="Стать партнёром">Стать партнёром</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
           </div>
           <div class="ticker reveal">
             <div class="ticker__viewport" aria-label="Партнёры: Яндекс, ОЗОН, FM Logistic, Лемана Про, СДЭК, Детский Мир, Major, Стародворские колбасы, ВЮРТ, Форум-Авто, Золотое Яблоко">
@@ -230,7 +230,7 @@
       <div class="manifesto__grid">
         <div class="manifesto__lead">
           <svg class="quote-mark" viewBox="0 0 54 36" aria-hidden="true"><path d="M2 34V20C2 10 7 3.5 16 2l1.6 3.4C12 7.4 9.6 11 9.4 15.8H17V34H2zm30 0V20C32 10 37 3.5 46 2l1.6 3.4C42 7.4 39.6 11 39.4 15.8H47V34H32z" /></svg>
-          <h2 class="manifesto__quote" id="manifesto-title" data-words>Вахту срывают не склады, а мелочи вокруг неё: билет, заселение, первая выплата. Мы закрываем каждую мелочь заранее — поэтому девять из десяти сотрудников возвращаются к нам снова.</h2>
+          <h2 class="manifesto__quote" id="manifesto-title" data-words>Вахту срывают не склады, а мелочи вокруг неё: билет, заселение, первая выплата. Мы закрываем каждую мелочь заранее — поэтому люди дорабатывают вахту и возвращаются к нам снова.</h2>
         </div>
 
         <div class="manifesto__side">
@@ -353,25 +353,19 @@
       </div>
     </div>
 
-    <section class="journey" aria-labelledby="journey-title">
+    <!-- ============ ГДЕ РАБОТАТЬ — карта объектов; подробно по каждому объекту — objects.html ============ -->
+    <section class="journey journey--where" id="where" aria-labelledby="where-title">
       <header class="journey__head">
         <div class="kicker kicker--dark reveal">
           <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
           <span class="kicker__idx">(АС® — 04)</span>
-          <span class="kicker__title">Наш путь</span>
+          <span class="kicker__title">Где работать</span>
         </div>
         <div>
-          <h2 class="journey__title" id="journey-title"><span class="dim">Объединяя людей,</span> помогаем бизнесу</h2>
-          <p class="sec-lead reveal">Группа компаний «Альфа-Стафф» с 2015 года подбирает персонал вахтовым методом для крупнейших маркетплейсов России.</p>
+          <h2 class="journey__title" id="where-title"><span data-objects-count>22 объекта</span> <span class="dim">на карте</span></h2>
+          <p class="sec-lead reveal">Склады и производства <span data-regions-in>в 4 регионах: Москва и МО, Татарстан, Нижегородская обл., Владимир.</span> Жильё — рядом с каждым объектом.</p>
         </div>
       </header>
-
-      <ol class="timeline" data-timeline>
-        <li><span class="timeline__when mono">2015</span><span class="timeline__what">Старт</span><p>Основана группа компаний «Альфа-Стафф». Головной офис — в Москве.</p></li>
-        <li><span class="timeline__when mono">Маркетплейсы</span><span class="timeline__what">Склады А++</span><p>Подбор вахтовиков на логистические склады крупнейших маркетплейсов Москвы и области.</p></li>
-        <li><span class="timeline__when mono">Регионы</span><span class="timeline__what">Свои офисы</span><p>Офисы в Казани и Нижнем Новгороде, головной — в Москве.</p></li>
-        <li><span class="timeline__when mono">Сегодня</span><span class="timeline__what"><span data-objects-count>22 объекта</span></span><p>Склады и производства <span data-regions-in>в 4 регионах: Москва и МО, Татарстан, Нижегородская обл., Владимир.</span></p></li>
-      </ol>
 
       <div class="geo">
         <div class="geo__nav" data-geo-nav aria-label="Регион на карте"></div>
@@ -380,9 +374,79 @@
       </div>
 
       <div class="journey__cta">
-        <p class="journey__cta-title"><span class="dim">Помогаем людям найти работу,</span><br>а бизнесу — людей</p>
-        <a class="btn btn--outline" href="#contact"><span class="scramble" data-text="Начать с Альфа-Стафф">Начать с Альфа-Стафф</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
+        <p class="journey__cta-title"><span class="dim">Ставки, жильё и питание</span><br>по каждому объекту</p>
+        <a class="btn btn--outline" href="objects.html"><span class="scramble" data-text="Все объекты и профессии">Все объекты и профессии</span><svg class="btn__arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" /></svg></a>
       </div>
+    </section>
+
+    <!-- ============ ВЫПЛАТЫ И ПРОЖИВАНИЕ — доказательства: расчётные листки, хостелы, видео ============ -->
+    <section class="payslip-section" id="payslips" data-payslip-sphere
+             data-manifest="assets/img/payslips/manifest-mixed.json"
+             data-hostel-manifest="assets/img/hostels/manifest.json"
+             data-video-manifest="assets/video/shift-gallery/manifest.json" aria-labelledby="payslips-title">
+      <div class="payslip-section__layout">
+        <div class="payslip-section__intro">
+          <h2 class="payslip-section__title" id="payslips-title">Выплаты и проживание</h2>
+          <p class="payslip-section__copy">Поверните сферу и выберите фото хостела, видео о вахте или расчётный листок.</p>
+        </div>
+        <div class="payslip-section__viewer">
+          <div class="payslip-section__stage" data-sphere-stage>
+            <canvas data-sphere-canvas tabindex="0" aria-label="Сфера с расчётными листками, фото хостелов и видео о вахте. Перетащите, чтобы повернуть, или выберите карточку стрелками."></canvas>
+            <div data-sphere-overlay data-frame-mode="scene" hidden aria-hidden="true">
+              <div data-sphere-bbox>
+                <span class="payslip-section__frame-label payslip-section__frame-label--angle" data-sphere-angle></span>
+                <span class="payslip-section__frame-label payslip-section__frame-label--count" data-sphere-count></span>
+                <span class="payslip-section__frame-label payslip-section__frame-label--zoom">100%</span>
+              </div>
+              <span data-sphere-caption hidden></span>
+            </div>
+            <div data-sphere-fallback data-lenis-prevent hidden aria-label="Расчётные листки, фото хостелов и видео о вахте"></div>
+          </div>
+          <div class="payslip-section__tools">
+            <div class="payslip-section__controls" role="group" aria-label="Выбор карточки">
+              <button type="button" class="payslip-section__button" data-sphere-action="previous" aria-label="Предыдущая карточка" title="Предыдущая карточка">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
+              </button>
+              <button type="button" class="payslip-section__button" data-sphere-action="next" aria-label="Следующая карточка" title="Следующая карточка">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+              </button>
+            </div>
+            <div class="payslip-section__controls" role="group" aria-label="Настройки сферы">
+              <button type="button" class="payslip-section__button" data-sphere-action="reset" aria-label="Сбросить вид" title="Сбросить вид">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5v4h4m-4-.1a6.5 6.5 0 1 1 .7 5" /></svg>
+              </button>
+              <button type="button" class="payslip-section__button" data-sphere-action="sound" aria-pressed="false" aria-label="Звуки сферы" title="Включить звуки сферы">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8h3l3.5-3v10l-3.5-3h-3zm9-1a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" /></svg>
+              </button>
+            </div>
+            <span class="payslip-section__status" data-sphere-status role="status"></span>
+          </div>
+        </div>
+      </div>
+      <dialog class="payslip-reader" data-sphere-reader aria-labelledby="payslip-reader-title">
+        <div class="payslip-reader__bar">
+          <h3 class="payslip-reader__title" id="payslip-reader-title" data-reader-title aria-live="polite"></h3>
+          <div class="payslip-reader__actions" role="group" aria-label="Просмотр карточек">
+            <button type="button" class="payslip-section__button" data-reader-action="previous" aria-label="Предыдущая карточка" title="Предыдущая карточка">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
+            </button>
+            <button type="button" class="payslip-section__button" data-reader-action="next" aria-label="Следующая карточка" title="Следующая карточка">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+            </button>
+            <button type="button" class="payslip-reader__zoom" data-reader-action="zoom" aria-pressed="false">Увеличить</button>
+            <a class="payslip-reader__source" data-reader-source target="_blank" rel="noopener">Полный файл <span aria-hidden="true">↗</span></a>
+          </div>
+          <button type="button" class="payslip-section__button payslip-reader__close" data-reader-action="close" aria-label="Закрыть просмотр" title="Закрыть просмотр" autofocus>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+          </button>
+        </div>
+        <div class="payslip-reader__scroll" data-reader-scroll data-lenis-prevent tabindex="0" aria-label="Карточка в полном размере">
+          <div class="payslip-reader__media" data-reader-media>
+            <img data-reader-image alt="" decoding="async">
+            <video data-reader-video controls playsinline preload="none" hidden></video>
+          </div>
+        </div>
+      </dialog>
     </section>
 
     <!-- ============ ВОПРОСЫ (sticky) ============ -->
@@ -520,107 +584,6 @@
       </form>
     </section>
 
-    <!-- ============ ПРИНЦИПЫ ============ -->
-    <section class="split split--single" id="principles" data-split="principles" style="--steps:1" aria-labelledby="principles-title">
-      <div class="split__sticky">
-        <div class="split__sheet">
-          <div class="split__media">
-            <canvas class="morph" data-morph="principles" aria-hidden="true"></canvas>
-            <div class="split__media-inner">
-              <div class="kicker kicker--dark">
-                <span class="kicker__ico" aria-hidden="true"><i></i><b></b></span>
-                <span class="kicker__idx">(АС® — 07)</span>
-                <span class="kicker__title">Наши принципы</span>
-              </div>
-              <h2 class="split__title" id="principles-title">Открыто<br>и честно</h2>
-              <p class="split__lead">Работаем на принципах открытости, честности и взаимовыгодного сотрудничества.</p>
-            </div>
-          </div>
-          <div class="split__badge" aria-hidden="true">
-            <svg class="split__ring" viewBox="0 0 100 100"><defs><path id="ring-pr" d="M50 50m-38 0a38 38 0 1 1 76 0a38 38 0 1 1 -76 0" /></defs><text><textPath href="#ring-pr">ПРИНЦИПЫ • ЦЕННОСТИ • ПРИНЦИПЫ • ЦЕННОСТИ • ПРИНЦИПЫ • ЦЕННОСТИ •</textPath></text></svg>
-            <svg class="split__badge-mark" viewBox="0 0 64 64"><use href="#mark-sm" /></svg>
-          </div>
-          <div class="split__steps split__steps--static principles">
-            <svg class="quote-mark quote-mark--ink" viewBox="0 0 54 36" aria-hidden="true"><path d="M2 34V20C2 10 7 3.5 16 2l1.6 3.4C12 7.4 9.6 11 9.4 15.8H17V34H2zm30 0V20C32 10 37 3.5 46 2l1.6 3.4C42 7.4 39.6 11 39.4 15.8H47V34H32z" /></svg>
-            <p class="principles__big" data-words="ink">Обещаем только то, что выполняем. Сто процентов условий по договорам и сто процентов выплат без задержек — это не цель, а правило.</p>
-            <div class="values">
-              <div><span class="mono mono--dim">001.</span><b>Результативность</b><p>Нацеленность на максимальный результат в заданных условиях.</p></div>
-              <div><span class="mono mono--dim">002.</span><b>Сотрудничество</b><p>Уважение и доверие: нам важны мнение и ценность каждого.</p></div>
-              <div><span class="mono mono--dim">003.</span><b>Лидерство</b><p>Внутренняя мотивация быть первыми во всём, что делаем.</p></div>
-            </div>
-            <p class="output"><span class="output__arrow"><svg viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4" /></svg></span><span class="output__text" data-type="Принцип: подбираем правильных людей и оформляем всё по закону."></span></p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="payslip-section" id="payslips" data-payslip-sphere
-             data-manifest="assets/img/payslips/manifest-mixed.json"
-             data-hostel-manifest="assets/img/hostels/manifest.json"
-             data-video-manifest="assets/video/shift-gallery/manifest.json" aria-labelledby="payslips-title">
-      <div class="payslip-section__layout">
-        <div class="payslip-section__intro">
-          <h2 class="payslip-section__title" id="payslips-title">Выплаты и проживание</h2>
-          <p class="payslip-section__copy">Поверните сферу и выберите фото хостела, видео о вахте или расчётный листок.</p>
-        </div>
-        <div class="payslip-section__viewer">
-          <div class="payslip-section__stage" data-sphere-stage>
-            <canvas data-sphere-canvas tabindex="0" aria-label="Сфера с расчётными листками, фото хостелов и видео о вахте. Перетащите, чтобы повернуть, или выберите карточку стрелками."></canvas>
-            <div data-sphere-overlay data-frame-mode="scene" hidden aria-hidden="true">
-              <div data-sphere-bbox>
-                <span class="payslip-section__frame-label payslip-section__frame-label--angle" data-sphere-angle></span>
-                <span class="payslip-section__frame-label payslip-section__frame-label--count" data-sphere-count></span>
-                <span class="payslip-section__frame-label payslip-section__frame-label--zoom">100%</span>
-              </div>
-              <span data-sphere-caption hidden></span>
-            </div>
-            <div data-sphere-fallback data-lenis-prevent hidden aria-label="Расчётные листки, фото хостелов и видео о вахте"></div>
-          </div>
-          <div class="payslip-section__tools">
-            <div class="payslip-section__controls" role="group" aria-label="Выбор карточки">
-              <button type="button" class="payslip-section__button" data-sphere-action="previous" aria-label="Предыдущая карточка" title="Предыдущая карточка">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
-              </button>
-              <button type="button" class="payslip-section__button" data-sphere-action="next" aria-label="Следующая карточка" title="Следующая карточка">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
-              </button>
-            </div>
-            <div class="payslip-section__controls" role="group" aria-label="Настройки сферы">
-              <button type="button" class="payslip-section__button" data-sphere-action="reset" aria-label="Сбросить вид" title="Сбросить вид">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5v4h4m-4-.1a6.5 6.5 0 1 1 .7 5" /></svg>
-              </button>
-              <button type="button" class="payslip-section__button" data-sphere-action="sound" aria-pressed="false" aria-label="Звуки сферы" title="Включить звуки сферы">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8h3l3.5-3v10l-3.5-3h-3zm9-1a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" /></svg>
-              </button>
-            </div>
-            <span class="payslip-section__status" data-sphere-status role="status"></span>
-          </div>
-        </div>
-      </div>
-      <dialog class="payslip-reader" data-sphere-reader aria-labelledby="payslip-reader-title">
-        <div class="payslip-reader__bar">
-          <h3 class="payslip-reader__title" id="payslip-reader-title" data-reader-title aria-live="polite"></h3>
-          <div class="payslip-reader__actions" role="group" aria-label="Просмотр карточек">
-            <button type="button" class="payslip-section__button" data-reader-action="previous" aria-label="Предыдущая карточка" title="Предыдущая карточка">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>
-            </button>
-            <button type="button" class="payslip-section__button" data-reader-action="next" aria-label="Следующая карточка" title="Следующая карточка">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
-            </button>
-            <button type="button" class="payslip-reader__zoom" data-reader-action="zoom" aria-pressed="false">Увеличить</button>
-            <a class="payslip-reader__source" data-reader-source target="_blank" rel="noopener">Полный файл <span aria-hidden="true">↗</span></a>
-          </div>
-          <button type="button" class="payslip-section__button payslip-reader__close" data-reader-action="close" aria-label="Закрыть просмотр" title="Закрыть просмотр" autofocus>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
-          </button>
-        </div>
-        <div class="payslip-reader__scroll" data-reader-scroll data-lenis-prevent tabindex="0" aria-label="Карточка в полном размере">
-          <div class="payslip-reader__media" data-reader-media>
-            <img data-reader-image alt="" decoding="async">
-            <video data-reader-video controls playsinline preload="none" hidden></video>
-          </div>
-        </div>
-      </dialog>
-    </section>
   </main>
 
   <!-- ============ КАЛЬКУЛЯТОР — окно (js/calc-modal.js); открывается кнопкой в кармашке первого экрана.
@@ -822,10 +785,6 @@
     </nav>
 
     <div class="footer__earth">
-      <p class="footer__trust mono">Нам доверяют</p>
-      <div class="footer__clients" aria-label="Объекты, на которые мы выводим людей">
-        <div class="footer__clients-track"><div class="footer__clients-set"><span>Яндекс.Склад</span><span>ОЗОН</span><span>FM Logistic</span><span>Лемана Про</span><span>СДЭК</span><span>Детский Мир</span><span>Major</span><span>Стародворские колбасы</span><span>ВЮРТ</span><span>Форум-Авто</span><span>Золотое Яблоко</span></div><div class="footer__clients-set" aria-hidden="true"><span>Яндекс.Склад</span><span>ОЗОН</span><span>FM Logistic</span><span>Лемана Про</span><span>СДЭК</span><span>Детский Мир</span><span>Major</span><span>Стародворские колбасы</span><span>ВЮРТ</span><span>Форум-Авто</span><span>Золотое Яблоко</span></div></div>
-      </div>
       <div class="earth" aria-hidden="true"><canvas class="earth__canvas"></canvas></div>
       <div class="footer__bottom">
         <div class="footer__corner">
