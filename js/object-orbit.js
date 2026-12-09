@@ -67,7 +67,7 @@
   var stats = body.querySelector('.sc-stats'), jobs = body.querySelector('.sc-line');
   var hostel = body.querySelectorAll('.sc-line')[1];
   hostel.hidden = true;
-  // Белая часть: крупно ставка за смену, строка фактов, должности и «Условия работы». Мини-макета здесь нет с 03.12.
+  // Белая часть: крупно ставка за смену, строка фактов, должности и ссылка «Условия и склад в 3D» с вращающимся кубиком. Мини-макета здесь нет с 03.12.
   var row = document.createElement('div'); row.className = 'orbit-card__row';
   var summary = document.createElement('div'); summary.hidden = true; summary.appendChild(stats); summary.appendChild(jobs);
   row.appendChild(summary); top.after(row);
@@ -77,7 +77,8 @@
   var keyRate = key.querySelector('.orbit-card__rate b'), keyRateNote = key.querySelector('.orbit-card__rate span'), keyFacts = key.querySelector('.orbit-card__facts');
   var openButton = document.createElement('button'); openButton.type = 'button'; openButton.className = 'orbit-card__open';
   openButton.setAttribute('aria-haspopup', 'dialog');
-  openButton.innerHTML = '<span class="orbit-model-entry__caption">Условия работы<i aria-hidden="true"></i></span>';
+  openButton.innerHTML = '<span class="orbit-model-entry__caption"><span class="orbit-cube" aria-hidden="true"><span class="orbit-cube__body">'
+    + '<b></b><b></b><b></b><b></b><b></b><b></b></span></span><span class="orbit-model-entry__text">Условия и склад в 3D</span><i aria-hidden="true"></i></span>';
   var previewRoles = document.createElement('ul'); previewRoles.className = 'orbit-card__roles';
   previewRoles.setAttribute('aria-label', 'Должности');
   details.append(key, previewRoles, openButton);
@@ -230,7 +231,7 @@
     prefetched = false;
     release(mainResources, bigScene); bigScene = null; buildingsRoot = null; markerSurface = null; markerRim = null; roofAnchors = null; view = null;
     renderKey();
-    openButton.setAttribute('aria-label', 'Условия работы — ' + object.short);
+    openButton.setAttribute('aria-label', 'Условия и склад в 3D — ' + object.short);
     previewRoles.replaceChildren();
     object.jobs.slice(0, 2).forEach(function (job) {
       previewRoles.append(roleItem(job, compactRole(job)));

@@ -26,6 +26,19 @@ html.orbit-document-lock{overflow:hidden!important;}
 .orbit-card__open:focus-visible{outline:2px solid #c41718;outline-offset:4px;}
 .orbit-model-entry__caption{display:flex;align-items:center;justify-content:space-between;gap:.35em;width:100%;}
 .orbit-model-entry__caption i{flex:none;width:.42em;height:.42em;margin-inline-end:.15em;border-right:1.4px solid currentColor;border-top:1.4px solid currentColor;transform:rotate(45deg);}
+/* кубик у ссылки: внутри 3D-макет склада. Каркас из шести граней, медленно вращается */
+.orbit-model-entry__text{margin-inline-end:auto;}
+.orbit-cube{--cube:1.05em;flex:none;width:var(--cube);height:var(--cube);margin-inline:.1em .6em;perspective:7em;}
+.orbit-cube__body{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(-26deg) rotateY(40deg);animation:orbit-cube 9s linear infinite;}
+.orbit-cube__body b{position:absolute;inset:0;border:1.3px solid currentColor;background:#c4171a12;}
+.orbit-cube__body b:nth-child(1){transform:translateZ(calc(var(--cube)/2));}
+.orbit-cube__body b:nth-child(2){transform:rotateY(180deg) translateZ(calc(var(--cube)/2));}
+.orbit-cube__body b:nth-child(3){transform:rotateY(90deg) translateZ(calc(var(--cube)/2));}
+.orbit-cube__body b:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--cube)/2));}
+.orbit-cube__body b:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--cube)/2));}
+.orbit-cube__body b:nth-child(6){transform:rotateX(-90deg) translateZ(calc(var(--cube)/2));}
+@keyframes orbit-cube{from{transform:rotateX(-26deg) rotateY(40deg);}to{transform:rotateX(-26deg) rotateY(400deg);}}
+@media(prefers-reduced-motion:reduce){.orbit-cube__body{animation:none;}}
 body.orbit-showing .orbit-card,body.orbit-showing .sphere-leader{opacity:0!important;pointer-events:none!important;}
 .sphere-point-focus{display:none;color:#fff;}
 .sphere-leader.has-point-focus .sphere-leader__line{opacity:0;}
