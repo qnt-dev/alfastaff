@@ -168,10 +168,14 @@ body.orbit-showing .orbit-card,body.orbit-showing .sphere-leader{opacity:0!impor
 
 /* Кольцо и выноска по очереди (проба 09.12, Софьино): места задают sizeRing() и drawRing() в object-orbit.js */
 .orbit-ring__tail{fill:none;stroke:var(--hud-red);stroke-width:1;}
-.orbit-ring__word{visibility:hidden;font:600 12.5px/1 'JetBrains Mono',monospace;letter-spacing:.16em;fill:var(--hud-red);}
+.orbit-ring__word{visibility:hidden;font:600 15px/1 'JetBrains Mono',monospace;letter-spacing:.16em;fill:var(--hud-red);}
 .orbit-ring__word .orbit-ring__cipher{fill-opacity:.5;}
 .orbit-ring__hit{fill:transparent;pointer-events:all;}
 .orbit-ring__plate{visibility:hidden;fill:#15151a;fill-opacity:.92;}
+/* линия начинается на полосках хода внутри окошка — слой с линией лежит поверх окошка */
+.orbit-ring .orbit-hud__lines{z-index:1;}
+.orbit-ring__dot,.orbit-ring__knob{visibility:hidden;}
+.orbit-ring__knob{fill:var(--hud-red);}
 .orbit-ring__dot circle{fill:#fff;stroke:var(--hud-red);stroke-width:1.5;}
 .orbit-ring__dot .orbit-ring__halo{fill:none;stroke-width:1;stroke-opacity:.5;}
 .orbit-ring__geo{opacity:0;}
@@ -191,6 +195,6 @@ body.orbit-showing .orbit-card,body.orbit-showing .sphere-leader{opacity:0!impor
   .orbit-ring__box{min-width:120px;padding:9px 11px 8px;}
   .orbit-ring__value{font-size:19px;}
   .orbit-ring__note{font-size:11.5px;}
-  .orbit-ring__word{font-size:11px;}
+  .orbit-ring__word{font-size:13px;}
   .orbit-ring__bars i{width:14px;}
 }
