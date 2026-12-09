@@ -1000,7 +1000,9 @@
       var point=position(p);
       return new T.Vector3(point[0], height(model.primary) / 100 + .014, -point[1]);
     });
-    return {scene:scene,root:root,buildings:buildings,plate:plate,floor:floor,radius:radius,roofAnchors:roofAnchors,labelAngle:labelAngle,sweep:[Math.min.apply(null,sweepXs)-.5,Math.max.apply(null,sweepXs)+.5]};
+    // контур главного склада на земле макета, [x, z] — для кольца вокруг него (object-orbit.js, RING_HUD)
+    var primaryGround=model.primary.p.map(function (p) { var q=position(p); return [q[0], -q[1]]; });
+    return {scene:scene,root:root,buildings:buildings,plate:plate,floor:floor,radius:radius,roofAnchors:roofAnchors,labelAngle:labelAngle,primary:primaryGround,sweep:[Math.min.apply(null,sweepXs)-.5,Math.max.apply(null,sweepXs)+.5]};
     }
     var selectedCenter=centroid(model.primary.p);
     var miniScene=new T.Scene(),miniRoot=new T.Group();miniScene.add(miniRoot);lights(miniScene,4);

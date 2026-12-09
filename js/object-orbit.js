@@ -310,7 +310,7 @@
       var lean = T.MathUtils.degToRad(object.id in VIEW.leans ? VIEW.leans[object.id] : VIEW.lean);
       var study = AS.ObjectOrbitScene(T, useResources(mainResources, function () { dirty = true; }), data, false, roofAssets, lean);
       bigScene = study.scene; buildingsRoot = study.buildings;
-      roofAnchors = study.roofAnchors;
+      roofAnchors = study.roofAnchors; primaryFootprint = study.primary || null;
       study.root.rotation.y = VIEW.home - lean - study.labelAngle;
       var surface = new T.MeshBasicMaterial({color:'#ff392f',transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
       mainResources.push(surface);
@@ -341,6 +341,7 @@
   var hudBoxObserver = new ResizeObserver(sizeHud);
   function openHud() {
     if (!bigScene || !roofAnchors) return;
+    if (RING_HUD[object.id] && openRing()) return;
     var layer = document.createElement('div');
     layer.className = 'orbit-hud';
     layer.setAttribute('aria-hidden', 'true');
@@ -386,6 +387,7 @@
   }
   function sizeHud() {
     if (!hud) return;
+    if (hud.ring) { sizeRing(); return; }
     hud.svg.setAttribute('viewBox', '0 0 ' + mainSize.join(' '));
     var boxes = hud.notes.map(function (note) { return note.box; });
     boxes.forEach(function (box) { box.removeAttribute('style'); });
@@ -421,6 +423,7 @@
   }
   function drawHud(now) {
     if (!hud) return;
+    if (hud.ring) { drawRing(now); return; }
     if (hud.started === null) hud.started = now;
     var elapsed = reduced ? Infinity : now - hud.started;
     var alphabet = 'АБВГДЕКМНОРСТ', digits = '8062351749';
@@ -462,6 +465,246 @@
       });
       note.settled = progress === 1;
     });
+  }
+  /* ---------- Кольцо и выноска по очереди (проба 09.12, пока только Софьино) ----------
+     Вокруг главного склада на земле — красное кольцо и пунктир из точек; они поворачиваются вместе с макетом.
+     Рядом — белое окошко с одним значением. К кольцу его ведёт слово (ЗАРПЛАТА, АВАНС…) и тонкий хвост.
+     Слово и окошко стоят на месте, за точкой на кольце идёт только хвост — так текст не дрожит при покачивании.
+     Значения сменяются сами (3,5–5 с, по длине текста). Наведение на окошко или слово держит значение,
+     нажатие показывает следующее, кнопка паузы под макетом останавливает и смену. В окошке — данные,
+     которых нет в белой карточке слева: верх ставки, аванс, жильё, дорога, питание, вахта, кто нужен. */
+  var RING_HUD = { 'ym-sofyino': true };
+  var primaryFootprint = null;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function ringFacts(o) {
+    var list = [], nb = ' ';
+    // короткие слова и числа не остаются в конце строки: «д. Кузнецово», «или 60 смен»
+    function glue(t) { for (var k = 0; k < 2; k++) t = t.replace(/(^|[\s(])((?:[а-яё]{1,2}|или|\d+)\.?)\s/gi, '$1$2' + nb); return t; }
+    function add(word, value, note) { if (value) list.push({ word: word.toUpperCase(), value: value, note: glue(note || '') }); }
+    function smen(n) { return AS.plural ? AS.plural(n, 'смена', 'смены', 'смен') : 'смен'; }
+    if (o.rateMax) add('Зарплата', 'до ' + o.rateMax + nb + '₽', o.piece ? 'за смену, сдельно' : 'за смену');
+    var adv = /^(.+?₽)\s+(.+)$/.exec(o.advanceText || '');
+    if (adv) add('Аванс', adv[1], adv[2]);
+    var home = /^([^,]+),\s*(.+)$/.exec(o.housing || '');
+    if (home) add('Жильё', home[1], home[2] + (o.hostel ? ' · ' + o.hostel.split(',')[0] : ''));
+    var road = (o.transport || '').split(' · ');
+    if (road[1]) add('Дорога', road[1], road[0]);
+    if (o.mealsFull) add('Питание', o.mealsFull.replace(/\s+—\s+/, ' '));
+    var terms = o.vakhta || [];
+    if (o.minShifts) add('Вахта', 'от ' + o.minShifts + nb + smen(o.minShifts),
+      terms.length > 1 ? 'на выбор: ' + terms.slice(0, -1).join(', ') + ' или ' + terms[terms.length - 1] + ' смен' : '');
+    var who = /^(.+?),\s*([\d–-]+\s*лет)$/.exec(o.who || '');
+    if (who) add('Кто нужен', who[2], who[1]);
+    return list;
+  }
+  function ringDuration(f) { return T.MathUtils.clamp(3000 + 38 * (f.value.length + f.note.length), 3500, 5000); }
+  function ringCipher(text, from, frame) {
+    return text.slice(from).replace(/[\dа-яёa-z]/gi, function (ch, i) {
+      var set = /\d/.test(ch) ? '8062351749' : 'АБВГДЕКМНОРСТ';
+      return set[((i + from) * 7 + frame * 3) % set.length];
+    });
+  }
+  function openRing() {
+    var facts = ringFacts(object), fp = primaryFootprint;
+    if (!facts.length || !fp || !fp.length) return false;
+    var c = [0, 0];
+    fp.forEach(function (p) { c[0] += p[0] / fp.length; c[1] += p[1] / fp.length; });
+    var reach = Math.max.apply(null, fp.map(function (p) { return Math.hypot(p[0] - c[0], p[1] - c[1]); }));
+    var px = view.px, R = Math.min(reach * 1.08 + 12 / px, mapRadius - Math.hypot(c[0], c[1]) - 14 / px);
+    var disposables = [];
+    function keep(x) { disposables.push(x); return x; }
+    var red = keep(new T.MeshBasicMaterial({ color: '#ff3346', toneMapped: false, transparent: true, depthWrite: false, side: T.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    var segs = 240, lw = 1 / px;
+    var ringGeo = keep(new T.RingGeometry(R - lw, R + lw, segs, 1)); ringGeo.rotateX(-Math.PI / 2);
+    var ringMesh = new T.Mesh(ringGeo, red); ringMesh.frustumCulled = false;
+    ringGeo.setDrawRange(0, 0);
+    var R2 = R + 10 / px, M = Math.round(2 * Math.PI * R2 * px / 8);
+    var dotGeo = keep(new T.CircleGeometry(1.2 / px, 10)); dotGeo.rotateX(-Math.PI / 2);
+    var dots = new T.InstancedMesh(dotGeo, red, M), m4 = new T.Matrix4();
+    for (var i = 0; i < M; i++) { var a = i / M * Math.PI * 2; m4.makeTranslation(Math.cos(a) * R2, 0, Math.sin(a) * R2); dots.setMatrixAt(i, m4); }
+    dots.count = 0; dots.frustumCulled = false;
+    var group = new T.Group(); group.position.set(c[0], .012, c[1]); group.add(ringMesh, dots);
+    buildingsRoot.add(group);
+    var samples = [], dirs = [];
+    for (var j = 0; j < 144; j++) {
+      var b = j / 144 * Math.PI * 2;
+      dirs.push([Math.cos(b), Math.sin(b)]);
+      samples.push(new T.Vector3(c[0] + Math.cos(b) * R, .012, c[1] + Math.sin(b) * R));
+    }
+
+    var layer = document.createElement('div');
+    layer.className = 'orbit-hud orbit-ring';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML = '<svg class="orbit-hud__lines">'
+      + '<g class="orbit-ring__geo"><rect rx="2" /><circle r="2.6" /><text></text></g>'
+      + '<path class="orbit-ring__tail" pathLength="1" />'
+      + '<polygon class="orbit-ring__hit" />'
+      + '<text class="orbit-ring__word"><tspan></tspan><tspan class="orbit-ring__cipher"></tspan></text>'
+      + '<g class="orbit-ring__dot"><circle class="orbit-ring__halo" r="8" /><circle r="3.4" /></g></svg>'
+      + '<div class="orbit-ring__box"><strong class="orbit-ring__value"><span class="orbit-ring__asm"><span></span><span class="orbit-ring__cipher"></span></span></strong>'
+      + '<span class="orbit-ring__note"></span><span class="orbit-ring__bars">' + facts.map(function () { return '<i><b></b></i>'; }).join('') + '</span></div>';
+    var svg = layer.firstElementChild, box = layer.querySelector('.orbit-ring__box');
+    var word = svg.querySelector('.orbit-ring__word'), hit = svg.querySelector('.orbit-ring__hit');
+    var geo = svg.querySelector('.orbit-ring__geo');
+    if (object.geo) geo.querySelector('text').textContent = object.geo[0].toFixed(4) + '° N   ' + object.geo[1].toFixed(4) + '° E';
+    else geo.style.display = 'none';
+    hud = { ring: true, layer: layer, svg: svg, box: box, word: word, wordDone: word.firstChild, wordCipher: word.lastChild, hit: hit,
+      value: box.querySelector('.orbit-ring__value'), valueDone: box.querySelector('.orbit-ring__asm').firstChild,
+      valueCipher: box.querySelector('.orbit-ring__asm').lastChild, note: box.querySelector('.orbit-ring__note'),
+      bars: Array.from(box.querySelectorAll('.orbit-ring__bars b')),
+      tail: svg.querySelector('.orbit-ring__tail'), dot: svg.querySelector('.orbit-ring__dot'), geo: geo,
+      group: group, ringGeo: ringGeo, segs: segs, dots: dots, dotCount: M, disposables: disposables,
+      center: new T.Vector3(c[0], .012, c[1]), samples: samples, dirs: dirs, screen: samples.map(function () { return [0, 0]; }),
+      facts: facts, cur: -1, active: 0, last: null, started: null, switchAt: 0, settled: true, hover: false,
+      B: [0, 0], E: [0, 0], side: 1, theta: 0, projected: new T.Vector3(), cam: new T.Vector3() };
+    function hold(on) { if (hud && hud.ring) hud.hover = on; }
+    [box, hit].forEach(function (el) {
+      el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hold(true); });
+      el.addEventListener('pointerleave', function () { hold(false); });
+      el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    });
+    box.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!hud || !hud.ring || hud.cur < 0) return;
+      var bar = e.target.closest('.orbit-ring__bars i');
+      var to = bar ? Array.prototype.indexOf.call(bar.parentNode.children, bar) : hud.cur + 1;
+      showFact(to, performance.now());
+    });
+    sceneEl.append(layer);
+    sizeRing();
+    if (document.fonts) document.fonts.load('600 12px "JetBrains Mono"').then(function () { if (hud && hud.ring) sizeRing(); });
+    return true;
+  }
+  function projectRing(local, out) {
+    var p = hud.projected.copy(local);
+    buildingsRoot.localToWorld(p).project(bigCamera);
+    out[0] = (p.x + 1) * mainSize[0] / 2; out[1] = (1 - p.y) * mainSize[1] / 2;
+    return out;
+  }
+  // Окошко и слово стоят над макетом, на тёмном фоне: слово начинается чуть выше края круга над правой
+  // (на телефоне — над той, где больше места) частью кольца и поднимается к нижнему углу окошка.
+  // К кольцу от слова идёт только тонкий хвост.
+  function sizeRing() {
+    var h = hud, mobile = !view.cut;
+    h.svg.setAttribute('viewBox', '0 0 ' + mainSize.join(' '));
+    var maxW = mobile ? 200 : 236, boxH = 0, boxW = 0;
+    h.box.style.maxWidth = maxW + 'px';
+    // высота окошка — по самому длинному значению, чтобы оно не наезжало на круг ни на одном шаге
+    var was = [h.value.dataset.value, h.note.textContent, h.note.hidden];
+    h.facts.forEach(function (f) { h.value.dataset.value = f.value; h.note.textContent = f.note; h.note.hidden = !f.note; boxH = Math.max(boxH, h.box.offsetHeight); boxW = Math.max(boxW, h.box.offsetWidth); });
+    h.value.dataset.value = was[0] || ''; h.note.textContent = was[1]; h.note.hidden = was[2];
+    h.theta = (mobile ? 18 : 24) * Math.PI / 180;
+    var cs = Math.cos(h.theta), sn = Math.sin(h.theta);
+    h.facts.forEach(function (f) { h.wordDone.textContent = f.word; h.wordCipher.textContent = ''; f.len = h.word.getComputedTextLength(); });
+    if (h.cur >= 0) h.wordDone.textContent = h.facts[h.cur].word;
+    var longest = Math.max.apply(null, h.facts.map(function (f) { return f.len; })) + 11;
+    var rx = mapRadius * view.px, ry = rx * Math.sin(VIEW.elevation), cy = mainSize[1] / 2 + view.y;
+    function rimTop(x) { var u = (x - view.x) / rx; return Math.abs(u) >= 1 ? cy : cy - ry * Math.sqrt(1 - u * u); }
+    var xs = h.samples.map(function (s) { return projectRing(s, [0, 0])[0]; });
+    var lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs), rc = (lo + hi) / 2, rr = (hi - lo) / 2;
+    function plan(side) {
+      var Ex = rc + side * .55 * rr, Ey, B, shift = 0;
+      function at(x) { Ex = x; Ey = rimTop(Ex) - 12; B = [Ex + side * longest * cs, Ey - longest * sn]; }
+      at(Ex);
+      var left = side > 0 ? B[0] : B[0] - boxW;
+      if (left + boxW > mainSize[0] - 8) shift = mainSize[0] - 8 - left - boxW;
+      if (left + shift < 8) shift = 8 - left;
+      at(Ex + shift);
+      var top = mobile ? -10 : 14;   // на телефоне окошко может подняться над сценой — до строки «Объект на сфере»
+      if (B[1] - boxH < top) B[1] = top + boxH;
+      return { side: side, B: B, over: Math.abs(shift) };
+    }
+    var chosen = plan(1);
+    if (mobile) { var other = plan(-1); if (other.over < chosen.over) chosen = other; }
+    h.side = chosen.side; h.B = chosen.B;
+    var st = h.box.style;
+    st.top = 'auto'; st.bottom = (mainSize[1] - h.B[1]).toFixed(1) + 'px';
+    if (h.side > 0) { st.right = 'auto'; st.left = h.B[0].toFixed(1) + 'px'; }
+    else { st.left = 'auto'; st.right = (mainSize[0] - h.B[0]).toFixed(1) + 'px'; }
+    // координаты — на белой плашке, чтобы читались и на земле, и на крышах
+    var gt = h.geo.querySelector('text'), gr = h.geo.querySelector('rect'), gw = gt.getComputedTextLength();
+    gt.setAttribute('x', '0'); gt.setAttribute('y', '17.5');
+    gr.setAttribute('x', (-gw / 2 - 6).toFixed(1)); gr.setAttribute('y', '8'); gr.setAttribute('width', (gw + 12).toFixed(1)); gr.setAttribute('height', '14');
+    if (h.cur >= 0) layoutWord();
+    dirty = true;
+  }
+  function layoutWord() {
+    var h = hud, f = h.facts[h.cur], cs = Math.cos(h.theta), sn = Math.sin(h.theta), B = h.B, S, F, d, up;
+    if (h.side > 0) {   // слово снизу слева вверх к левому нижнему углу окошка
+      d = [cs, -sn]; F = [B[0] - 6 * cs, B[1] + 6 * sn]; S = [F[0] - f.len * cs, F[1] + f.len * sn];
+      h.E = [S[0] - 5 * cs, S[1] + 5 * sn];
+    } else {            // от правого нижнего угла окошка вниз вправо к кольцу
+      d = [cs, sn]; S = [B[0] + 6 * cs, B[1] + 6 * sn]; F = [S[0] + f.len * cs, S[1] + f.len * sn];
+      h.E = [F[0] + 5 * cs, F[1] + 5 * sn];
+    }
+    up = [d[1], -d[0]];
+    h.word.setAttribute('transform', 'translate(' + S[0].toFixed(1) + ' ' + S[1].toFixed(1) + ') rotate(' + (Math.atan2(d[1], d[0]) * 180 / Math.PI).toFixed(2) + ')');
+    h.word.setAttribute('y', '-3');
+    h.hit.setAttribute('points', [[S, 20], [F, 20], [F, -7], [S, -7]].map(function (q) {
+      return (q[0][0] + up[0] * q[1]).toFixed(1) + ',' + (q[0][1] + up[1] * q[1]).toFixed(1);
+    }).join(' '));
+  }
+  function showFact(index, now) {
+    var h = hud, n = h.facts.length, f;
+    h.cur = ((index % n) + n) % n; h.active = 0; h.switchAt = now; h.settled = false;
+    f = h.facts[h.cur];
+    h.value.dataset.value = f.value;
+    h.note.textContent = f.note; h.note.hidden = !f.note;
+    layoutWord();
+    h.box.style.visibility = 'visible'; h.word.style.visibility = 'visible';
+    dirty = true;
+  }
+  function drawRing(now) {
+    var h = hud;
+    if (h.started === null) { h.started = now; h.last = now; }
+    var t = reduced ? 1e9 : now - h.started;
+    // кольцо прочерчивается за 0,7 с, за ним появляется пунктир из точек
+    var k = Math.min(1, t / 700), eased = 1 - Math.pow(1 - k, 3);
+    h.ringGeo.setDrawRange(0, 6 * Math.round(h.segs * eased));
+    h.dots.count = Math.round(h.dotCount * T.MathUtils.clamp((t - 250) / 800, 0, 1));
+    if (k < 1 || h.dots.count < h.dotCount) dirty = true;
+    // точки кольца на экране; хвост идёт к ближней к слову точке на передней части кольца
+    var cam = buildingsRoot.worldToLocal(h.cam.copy(bigCamera.position));
+    var cx = cam.x - h.center.x, cz = cam.z - h.center.z, cl = Math.hypot(cx, cz) || 1;
+    cx /= cl; cz /= cl;
+    var P = null, best = Infinity, G = null, gx = -Infinity;
+    h.samples.forEach(function (s, i) {
+      var p = projectRing(s, h.screen[i]), front = h.dirs[i][0] * cx + h.dirs[i][1] * cz;
+      if (front > -.55) { var dd = Math.hypot(p[0] - h.E[0], p[1] - h.E[1]); if (dd < best) { best = dd; P = p; } }
+      if (front > .2 && p[1] > gx) { gx = p[1]; G = p; }
+    });
+    if (G) {
+      h.geo.setAttribute('transform', 'translate(' + G[0].toFixed(1) + ' ' + G[1].toFixed(1) + ')');
+      h.geo.style.opacity = T.MathUtils.clamp((t - 700) / 500, 0, 1);
+    }
+    if (t < 600 || !P) return;
+    if (h.cur < 0) showFact(0, now);
+    var dt = now - h.last; h.last = now;
+    if (!(h.hover || !rotating || drag || reduced)) h.active += dt;
+    var f = h.facts[h.cur], dur = ringDuration(f);
+    if (h.active >= dur) { showFact(h.cur + 1, now); f = h.facts[h.cur]; dur = ringDuration(f); }
+    h.bars.forEach(function (bar, i) { bar.style.transform = 'scaleX(' + (i < h.cur ? 1 : i > h.cur ? 0 : Math.min(1, h.active / dur)).toFixed(3) + ')'; });
+    h.tail.setAttribute('d', 'M' + h.E[0].toFixed(1) + ' ' + h.E[1].toFixed(1) + ' L' + P[0].toFixed(1) + ' ' + P[1].toFixed(1));
+    h.dot.setAttribute('transform', 'translate(' + P[0].toFixed(1) + ' ' + P[1].toFixed(1) + ')');
+    if (h.settled) return;
+    // смена значения: хвост прочерчивается, слово и число собираются из случайных знаков, подпись проявляется
+    var age = reduced ? 1e9 : now - h.switchAt, frame = Math.floor(age / 48);
+    h.tail.style.strokeDashoffset = (1 - T.MathUtils.clamp(age / 280, 0, 1)).toFixed(3);
+    var wp = T.MathUtils.clamp((age - 60) / 420, 0, 1), wn = Math.floor(wp * f.word.length);
+    h.wordDone.textContent = f.word.slice(0, wn); h.wordCipher.textContent = ringCipher(f.word, wn, frame);
+    var vp = T.MathUtils.clamp((age - 140) / 420, 0, 1), vn = Math.floor(vp * f.value.length);
+    h.valueDone.textContent = f.value.slice(0, vn); h.valueCipher.textContent = ringCipher(f.value, vn, frame);
+    h.note.style.opacity = T.MathUtils.clamp((age - 260) / 260, 0, 1).toFixed(2);
+    h.settled = wp === 1 && vp === 1 && age > 520;
+  }
+  function removeHud() {
+    if (!hud) return;
+    if (hud.ring) {
+      if (hud.group.parent) hud.group.parent.remove(hud.group);
+      if (hud.dots.dispose) hud.dots.dispose(); hud.disposables.forEach(function (x) { x.dispose(); });
+    } else hudBoxObserver.disconnect();
+    hud.layer.remove(); hud = null;
   }
   function aimCamera(angle, elevation) {
     var orbitRadius = VIEW.distance * Math.cos(elevation);
@@ -636,7 +879,7 @@
       fromMarker ? T.MathUtils.lerp(Math.PI / 2 - .002, VIEW.elevation, modelProgress) : VIEW.elevation);
   }
   function startGrowth() {
-    if (hud) { hudBoxObserver.disconnect(); hud.layer.remove(); hud = null; }
+    removeHud();
     view.age = reduced ? VIEW.end : 0; view.swing = 0; view.grownAt = null;
     turn = VIEW.home;
     dirty = true; bigRenderer.shadowMap.needsUpdate = true;
@@ -702,7 +945,7 @@
   }
   function close() {
     if (state === 'card' || state === 'closing') return;
-    if (hud) { hudBoxObserver.disconnect(); hud.layer.remove(); hud = null; }
+    removeHud();
     if (mapsMenu) mapsMenu.close();
     if (drag && sceneEl.hasPointerCapture(drag.id)) sceneEl.releasePointerCapture(drag.id);
     drag = null;
