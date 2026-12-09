@@ -172,8 +172,9 @@
   Halftone.prototype.text = function (x, d) {
     var b = this.box, k = this.k, FD = css('--f-display', '"Wix Madefor Display", sans-serif');
     // «Не|нужен» — две строки: слово крупнее и читается в точках
-    var rows = fill(d.dataset.dots, d).split('|').map(parts);
+    // слова — заглавными, чтобы все буквы были одной высоты («МЫ», а не «Мы»)
     var up = function (t) { return (t || '').toUpperCase(); }, rw = b.x1 - b.x0;
+    var rows = up(fill(d.dataset.dots, d)).split('|').map(parts);
     monoFont(x, 600, k);
     var lines = wrap(x, up(fill(d.dataset.dotsCap || '', d)), rw);
     if ('letterSpacing' in x) x.letterSpacing = '0px';
