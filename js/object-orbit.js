@@ -473,7 +473,7 @@
      Значения сменяются сами (3,5–5 с, по длине текста). Наведение на окошко или слово держит значение,
      нажатие показывает следующее, кнопка паузы под макетом останавливает и смену. В окошке — данные,
      которых нет в белой карточке слева: верх ставки, аванс, жильё, дорога, питание, вахта, кто нужен. */
-  var RING_HUD = { 'ym-sofyino': true };
+  var RING_HUD = { 'ym-sofyino': true }, RING_GAP = 9;
   var primaryFootprint = null;
   var SVGNS = 'http://www.w3.org/2000/svg';
   function ringFacts(o) {
@@ -538,18 +538,18 @@
     layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML = '<svg class="orbit-hud__lines">'
       + '<g class="orbit-ring__geo"><rect rx="2" /><circle r="2.6" /><text></text></g>'
-      + '<path class="orbit-ring__tail" pathLength="1" />'
-      + '<polygon class="orbit-ring__hit" />'
+      + '<path class="orbit-ring__tail" />'
+      + '<polygon class="orbit-ring__hit" /><rect class="orbit-ring__plate" rx="2" />'
       + '<text class="orbit-ring__word"><tspan></tspan><tspan class="orbit-ring__cipher"></tspan></text>'
       + '<g class="orbit-ring__dot"><circle class="orbit-ring__halo" r="8" /><circle r="3.4" /></g></svg>'
       + '<div class="orbit-ring__box"><strong class="orbit-ring__value"><span class="orbit-ring__asm"><span></span><span class="orbit-ring__cipher"></span></span></strong>'
       + '<span class="orbit-ring__note"></span><span class="orbit-ring__bars">' + facts.map(function () { return '<i><b></b></i>'; }).join('') + '</span></div>';
     var svg = layer.firstElementChild, box = layer.querySelector('.orbit-ring__box');
-    var word = svg.querySelector('.orbit-ring__word'), hit = svg.querySelector('.orbit-ring__hit');
+    var word = svg.querySelector('.orbit-ring__word'), hit = svg.querySelector('.orbit-ring__hit'), plate = svg.querySelector('.orbit-ring__plate');
     var geo = svg.querySelector('.orbit-ring__geo');
     if (object.geo) geo.querySelector('text').textContent = object.geo[0].toFixed(4) + '° N   ' + object.geo[1].toFixed(4) + '° E';
     else geo.style.display = 'none';
-    hud = { ring: true, layer: layer, svg: svg, box: box, word: word, wordDone: word.firstChild, wordCipher: word.lastChild, hit: hit,
+    hud = { ring: true, layer: layer, svg: svg, box: box, word: word, wordDone: word.firstChild, wordCipher: word.lastChild, hit: hit, plate: plate,
       value: box.querySelector('.orbit-ring__value'), valueDone: box.querySelector('.orbit-ring__asm').firstChild,
       valueCipher: box.querySelector('.orbit-ring__asm').lastChild, note: box.querySelector('.orbit-ring__note'),
       bars: Array.from(box.querySelectorAll('.orbit-ring__bars b')),
@@ -557,7 +557,8 @@
       group: group, ringGeo: ringGeo, segs: segs, dots: dots, dotCount: M, disposables: disposables,
       center: new T.Vector3(c[0], .012, c[1]), samples: samples, dirs: dirs, screen: samples.map(function () { return [0, 0]; }),
       facts: facts, cur: -1, active: 0, last: null, started: null, switchAt: 0, settled: true, hover: false,
-      B: [0, 0], E: [0, 0], side: 1, theta: 0, projected: new T.Vector3(), cam: new T.Vector3() };
+      front: samples.map(function () { return 0; }), A: [0, 0], P0: [0, 0], side: 1, cap: 9, ls: 2, planned: false, replan: false,
+      projected: new T.Vector3(), cam: new T.Vector3() };
     function hold(on) { if (hud && hud.ring) hud.hover = on; }
     [box, hit].forEach(function (el) {
       el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') hold(true); });
@@ -582,68 +583,64 @@
     out[0] = (p.x + 1) * mainSize[0] / 2; out[1] = (1 - p.y) * mainSize[1] / 2;
     return out;
   }
-  // Окошко и слово стоят над макетом, на тёмном фоне: слово начинается чуть выше края круга над правой
-  // (на телефоне — над той, где больше места) частью кольца и поднимается к нижнему углу окошка.
-  // К кольцу от слова идёт только тонкий хвост.
+  // Точки кольца на экране и какой стороной каждая повёрнута к камере (front > 0 — передняя половина кольца).
+  function ringScreen() {
+    var h = hud, cam = buildingsRoot.worldToLocal(h.cam.copy(bigCamera.position));
+    var cx = cam.x - h.center.x, cz = cam.z - h.center.z, cl = Math.hypot(cx, cz) || 1;
+    cx /= cl; cz /= cl;
+    h.samples.forEach(function (s, i) { projectRing(s, h.screen[i]); h.front[i] = h.dirs[i][0] * cx + h.dirs[i][1] * cz; });
+  }
+  // Окошко стоит над макетом, на тёмном фоне. От его нижнего края к кольцу идёт одна прямая линия — под 45°,
+  // а если окошко так не помещается, то круче. Слово стоит в середине линии, в её разрыве (drawRing).
   function sizeRing() {
-    var h = hud, mobile = !view.cut;
+    var h = hud, mobile = !view.cut, st = h.box.style;
     h.svg.setAttribute('viewBox', '0 0 ' + mainSize.join(' '));
     var maxW = mobile ? 200 : 236, boxH = 0, boxW = 0;
-    h.box.style.maxWidth = maxW + 'px';
-    // высота окошка — по самому длинному значению, чтобы оно не наезжало на круг ни на одном шаге
+    st.width = ''; st.maxWidth = maxW + 'px';
+    // размер окошка — по самому длинному значению: окошко не прыгает от шага к шагу и не наезжает на макет
     var was = [h.value.dataset.value, h.note.textContent, h.note.hidden];
     h.facts.forEach(function (f) { h.value.dataset.value = f.value; h.note.textContent = f.note; h.note.hidden = !f.note; boxH = Math.max(boxH, h.box.offsetHeight); boxW = Math.max(boxW, h.box.offsetWidth); });
     h.value.dataset.value = was[0] || ''; h.note.textContent = was[1]; h.note.hidden = was[2];
-    h.theta = (mobile ? 18 : 24) * Math.PI / 180;
-    var cs = Math.cos(h.theta), sn = Math.sin(h.theta);
+    st.width = boxW + 'px';
+    var fs = parseFloat(getComputedStyle(h.word).fontSize) || 12.5;
+    h.cap = .73 * fs; h.ls = .16 * fs;
     h.facts.forEach(function (f) { h.wordDone.textContent = f.word; h.wordCipher.textContent = ''; f.len = h.word.getComputedTextLength(); });
     if (h.cur >= 0) h.wordDone.textContent = h.facts[h.cur].word;
-    var longest = Math.max.apply(null, h.facts.map(function (f) { return f.len; })) + 11;
+    var longest = Math.max.apply(null, h.facts.map(function (f) { return f.len; }));
     var rx = mapRadius * view.px, ry = rx * Math.sin(VIEW.elevation), cy = mainSize[1] / 2 + view.y;
-    function rimTop(x) { var u = (x - view.x) / rx; return Math.abs(u) >= 1 ? cy : cy - ry * Math.sqrt(1 - u * u); }
-    var xs = h.samples.map(function (s) { return projectRing(s, [0, 0])[0]; });
-    var lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs), rc = (lo + hi) / 2, rr = (hi - lo) / 2;
-    function plan(side) {
-      var Ex = rc + side * .55 * rr, Ey, B, shift = 0;
-      function at(x) { Ex = x; Ey = rimTop(Ex) - 12; B = [Ex + side * longest * cs, Ey - longest * sn]; }
-      at(Ex);
-      var left = side > 0 ? B[0] : B[0] - boxW;
-      if (left + boxW > mainSize[0] - 8) shift = mainSize[0] - 8 - left - boxW;
-      if (left + shift < 8) shift = 8 - left;
-      at(Ex + shift);
-      var top = mobile ? -10 : 14;   // на телефоне окошко может подняться над сценой — до строки «Объект на сфере»
-      if (B[1] - boxH < top) B[1] = top + boxH;
-      return { side: side, B: B, over: Math.abs(shift) };
+    function rimTop(x) { var u = (x - view.x) / rx; return Math.abs(u) >= 1 ? Infinity : cy - ry * Math.sqrt(1 - u * u); }
+    function rimOver(l, r) { return l <= view.x && view.x <= r ? cy - ry : Math.min(rimTop(l), rimTop(r)); }
+    var lo = view.cut ? view.cut.right + 12 : 8, hi = mainSize[0] - 8, top = mobile ? -10 : 14;   // на телефоне окошко может подняться над сценой
+    var Lmin = longest + 2 * RING_GAP + 2 * (mobile ? 16 : 24), best = null;
+    ringScreen();
+    [1, -1].forEach(function (side) {
+      for (var deg = 45; deg <= 80; deg += 5) {
+        var a = deg * Math.PI / 180, d = [side * Math.cos(a), -Math.sin(a)], P = null, far = -Infinity;
+        // линия выходит из точки кольца, самой дальней в сторону окошка, на видимой части кольца
+        h.screen.forEach(function (p, i) { var s = p[0] * d[0] + p[1] * d[1]; if (h.front[i] > -.25 && s > far) { far = s; P = p; } });
+        if (!P) continue;
+        var L = Lmin, A, left;
+        for (;; L += 4) {   // удлиняем линию, пока окошко не поднимется над дальним краем круга
+          A = [P[0] + d[0] * L, P[1] + d[1] * L];
+          left = Math.min(Math.max(side > 0 ? A[0] - 14 : A[0] - boxW + 14, lo), hi - boxW);
+          if (A[1] <= rimOver(left, left + boxW) - 10 || L > 1200) break;
+        }
+        var miss = Math.max(0, left + 12 - A[0]) + Math.max(0, A[0] - (left + boxW - 12));   // линия должна упираться в нижний край окошка
+        var over = Math.max(0, top - (A[1] - boxH)) + Math.max(0, lo - left);
+        var score = 40 * miss + 4 * over + (deg - 45) + (side > 0 ? 0 : 6) + .02 * L;
+        if (!best || score < best.score) best = { score: score, side: side, A: A, P: P.slice(), left: left };
+      }
+    });
+    if (best) {
+      h.side = best.side; h.A = best.A; h.P0 = best.P;
+      st.top = 'auto'; st.right = 'auto';
+      st.left = best.left.toFixed(1) + 'px'; st.bottom = (mainSize[1] - best.A[1]).toFixed(1) + 'px';
     }
-    var chosen = plan(1);
-    if (mobile) { var other = plan(-1); if (other.over < chosen.over) chosen = other; }
-    h.side = chosen.side; h.B = chosen.B;
-    var st = h.box.style;
-    st.top = 'auto'; st.bottom = (mainSize[1] - h.B[1]).toFixed(1) + 'px';
-    if (h.side > 0) { st.right = 'auto'; st.left = h.B[0].toFixed(1) + 'px'; }
-    else { st.left = 'auto'; st.right = (mainSize[0] - h.B[0]).toFixed(1) + 'px'; }
     // координаты — на белой плашке, чтобы читались и на земле, и на крышах
     var gt = h.geo.querySelector('text'), gr = h.geo.querySelector('rect'), gw = gt.getComputedTextLength();
     gt.setAttribute('x', '0'); gt.setAttribute('y', '17.5');
     gr.setAttribute('x', (-gw / 2 - 6).toFixed(1)); gr.setAttribute('y', '8'); gr.setAttribute('width', (gw + 12).toFixed(1)); gr.setAttribute('height', '14');
-    if (h.cur >= 0) layoutWord();
     dirty = true;
-  }
-  function layoutWord() {
-    var h = hud, f = h.facts[h.cur], cs = Math.cos(h.theta), sn = Math.sin(h.theta), B = h.B, S, F, d, up;
-    if (h.side > 0) {   // слово снизу слева вверх к левому нижнему углу окошка
-      d = [cs, -sn]; F = [B[0] - 6 * cs, B[1] + 6 * sn]; S = [F[0] - f.len * cs, F[1] + f.len * sn];
-      h.E = [S[0] - 5 * cs, S[1] + 5 * sn];
-    } else {            // от правого нижнего угла окошка вниз вправо к кольцу
-      d = [cs, sn]; S = [B[0] + 6 * cs, B[1] + 6 * sn]; F = [S[0] + f.len * cs, S[1] + f.len * sn];
-      h.E = [F[0] + 5 * cs, F[1] + 5 * sn];
-    }
-    up = [d[1], -d[0]];
-    h.word.setAttribute('transform', 'translate(' + S[0].toFixed(1) + ' ' + S[1].toFixed(1) + ') rotate(' + (Math.atan2(d[1], d[0]) * 180 / Math.PI).toFixed(2) + ')');
-    h.word.setAttribute('y', '-3');
-    h.hit.setAttribute('points', [[S, 20], [F, 20], [F, -7], [S, -7]].map(function (q) {
-      return (q[0][0] + up[0] * q[1]).toFixed(1) + ',' + (q[0][1] + up[1] * q[1]).toFixed(1);
-    }).join(' '));
   }
   function showFact(index, now) {
     var h = hud, n = h.facts.length, f;
@@ -651,8 +648,7 @@
     f = h.facts[h.cur];
     h.value.dataset.value = f.value;
     h.note.textContent = f.note; h.note.hidden = !f.note;
-    layoutWord();
-    h.box.style.visibility = 'visible'; h.word.style.visibility = 'visible';
+    h.box.style.visibility = 'visible'; h.word.style.visibility = h.plate.style.visibility = 'visible';
     dirty = true;
   }
   function drawRing(now) {
@@ -664,33 +660,50 @@
     h.ringGeo.setDrawRange(0, 6 * Math.round(h.segs * eased));
     h.dots.count = Math.round(h.dotCount * T.MathUtils.clamp((t - 250) / 800, 0, 1));
     if (k < 1 || h.dots.count < h.dotCount) dirty = true;
-    // точки кольца на экране; хвост идёт к ближней к слову точке на передней части кольца
-    var cam = buildingsRoot.worldToLocal(h.cam.copy(bigCamera.position));
-    var cx = cam.x - h.center.x, cz = cam.z - h.center.z, cl = Math.hypot(cx, cz) || 1;
-    cx /= cl; cz /= cl;
+    // место окошка выбираем, когда камера встала (VIEW.end), и заново — после поворота макета рукой
+    if ((!h.planned && view.age >= VIEW.end) || (h.replan && !drag)) { h.planned = true; h.replan = false; sizeRing(); }
+    // линия идёт к точке передней части кольца, ближней к той, что выбрана при расстановке
+    ringScreen();
     var P = null, best = Infinity, G = null, gx = -Infinity;
-    h.samples.forEach(function (s, i) {
-      var p = projectRing(s, h.screen[i]), front = h.dirs[i][0] * cx + h.dirs[i][1] * cz;
-      if (front > -.55) { var dd = Math.hypot(p[0] - h.E[0], p[1] - h.E[1]); if (dd < best) { best = dd; P = p; } }
-      if (front > .2 && p[1] > gx) { gx = p[1]; G = p; }
+    h.screen.forEach(function (p, i) {
+      if (h.front[i] > -.55) { var dd = Math.hypot(p[0] - h.P0[0], p[1] - h.P0[1]); if (dd < best) { best = dd; P = p; } }
+      if (h.front[i] > .2 && p[1] > gx) { gx = p[1]; G = p; }
     });
     if (G) {
       h.geo.setAttribute('transform', 'translate(' + G[0].toFixed(1) + ' ' + G[1].toFixed(1) + ')');
       h.geo.style.opacity = T.MathUtils.clamp((t - 700) / 500, 0, 1);
     }
-    if (t < 600 || !P) return;
+    if (t < 600 || !P || !h.planned) return;
     if (h.cur < 0) showFact(0, now);
     var dt = now - h.last; h.last = now;
     if (!(h.hover || !rotating || drag || reduced)) h.active += dt;
     var f = h.facts[h.cur], dur = ringDuration(f);
     if (h.active >= dur) { showFact(h.cur + 1, now); f = h.facts[h.cur]; dur = ringDuration(f); }
     h.bars.forEach(function (bar, i) { bar.style.transform = 'scaleX(' + (i < h.cur ? 1 : i > h.cur ? 0 : Math.min(1, h.active / dur)).toFixed(3) + ')'; });
-    h.tail.setAttribute('d', 'M' + h.E[0].toFixed(1) + ' ' + h.E[1].toFixed(1) + ' L' + P[0].toFixed(1) + ' ' + P[1].toFixed(1));
-    h.dot.setAttribute('transform', 'translate(' + P[0].toFixed(1) + ' ' + P[1].toFixed(1) + ')');
-    if (h.settled) return;
-    // смена значения: хвост прочерчивается, слово и число собираются из случайных знаков, подпись проявляется
+    // одна прямая от нижнего края окошка до кольца; при смене значения она прочерчивается от окошка вниз
+    var A = h.A, ux = P[0] - A[0], uy = P[1] - A[1], L = Math.hypot(ux, uy) || 1;
+    ux /= L; uy /= L;
     var age = reduced ? 1e9 : now - h.switchAt, frame = Math.floor(age / 48);
-    h.tail.style.strokeDashoffset = (1 - T.MathUtils.clamp(age / 280, 0, 1)).toFixed(3);
+    var grow = h.settled ? 1 : 1 - Math.pow(1 - T.MathUtils.clamp(age / 320, 0, 1), 2);
+    var mid = L / 2, half = f.len / 2 + RING_GAP, end = L * grow;
+    function at(s) { return (A[0] + ux * s).toFixed(1) + ' ' + (A[1] + uy * s).toFixed(1); }
+    h.tail.setAttribute('d', 'M' + at(0) + ' L' + at(Math.max(0, Math.min(end, mid - half))) + (end > mid + half ? ' M' + at(mid + half) + ' L' + at(end) : ''));
+    h.dot.setAttribute('transform', 'translate(' + P[0].toFixed(1) + ' ' + P[1].toFixed(1) + ')');
+    // слово — в середине линии, в разрыве, повёрнуто вдоль неё и читается слева направо. Под словом тёмная
+    // плашка цвета фона: на тёмном фоне её не видно, а на крышах и земле слово по-прежнему читается
+    var wx = ux, wy = uy;
+    if (wx < 0 || (wx === 0 && wy > 0)) { wx = -wx; wy = -wy; }
+    var M = [A[0] + ux * mid, A[1] + uy * mid], w2 = f.len / 2 + 4, c2 = h.cap / 2 + 7, pw = (f.len - h.ls) / 2 + 6, ph = h.cap / 2 + 5;
+    var wordAt = 'translate(' + M[0].toFixed(1) + ' ' + M[1].toFixed(1) + ') rotate(' + (Math.atan2(wy, wx) * 180 / Math.PI).toFixed(2) + ')';
+    h.word.setAttribute('transform', wordAt); h.plate.setAttribute('transform', wordAt);
+    h.plate.setAttribute('x', (-pw).toFixed(1)); h.plate.setAttribute('y', (-ph).toFixed(1));
+    h.plate.setAttribute('width', (2 * pw).toFixed(1)); h.plate.setAttribute('height', (2 * ph).toFixed(1));
+    h.word.setAttribute('x', (h.ls / 2 - f.len / 2).toFixed(1)); h.word.setAttribute('y', (h.cap / 2).toFixed(1));
+    h.hit.setAttribute('points', [[-w2, -c2], [w2, -c2], [w2, c2], [-w2, c2]].map(function (q) {
+      return (M[0] + wx * q[0] - wy * q[1]).toFixed(1) + ',' + (M[1] + wy * q[0] + wx * q[1]).toFixed(1);
+    }).join(' '));
+    if (h.settled) return;
+    // смена значения: слово и число собираются из случайных знаков, подпись проявляется
     var wp = T.MathUtils.clamp((age - 60) / 420, 0, 1), wn = Math.floor(wp * f.word.length);
     h.wordDone.textContent = f.word.slice(0, wn); h.wordCipher.textContent = ringCipher(f.word, wn, frame);
     var vp = T.MathUtils.clamp((age - 140) / 420, 0, 1), vn = Math.floor(vp * f.value.length);
@@ -1016,7 +1029,7 @@
     turn -= delta * .005;
     dirty = true;
   });
-  function finishDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
+  function finishDrag(e) { if (drag && e.pointerId === drag.id) { drag = null; if (hud && hud.ring) hud.replan = true; } }
   sceneEl.addEventListener('pointerup', finishDrag);
   sceneEl.addEventListener('pointercancel', finishDrag);
   sceneEl.addEventListener('lostpointercapture', finishDrag);
