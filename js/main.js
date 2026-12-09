@@ -738,8 +738,9 @@
       var cr = canvas.getBoundingClientRect(), k = kick.getBoundingClientRect(), tt = ttl.getBoundingClientRect(), kk = remK();
       return [k.bottom - cr.top + 22 * kk, tt.top - cr.top - 34 * kk];
     };
-    // в частых вопросах — полутон: цифра-ответ на открытый вопрос (js/faq-dots.js)
-    var m = canvas && key === 'faq' && AS.Halftone ? safely('ответы точками', function () { return new AS.Halftone(canvas, { region: region, items: $$('[data-faq] details', sec) }); })
+    // полутон (js/faq-dots.js): в частых вопросах — цифра-ответ на открытый вопрос, в «Принципах» — знак компании
+    var halftone = key === 'faq' ? { region: region, items: $$('[data-faq] details', sec) } : key === 'principles' ? { region: region, image: 'assets/brandbook/mark.svg' } : null;
+    var m = canvas && halftone && AS.Halftone ? safely('полутон из точек', function () { return new AS.Halftone(canvas, halftone); })
       : canvas && AS.Morph ? safely('анимация секции', function () { return new AS.Morph(canvas, MORPHS[key] || ['pick'], { count: isMobile() ? 760 : 1400, region: region }); }) : null;
     if (m && document.fonts) document.fonts.ready.then(function () { m.refit(); });
     return { sec: sec, key: key, steps: $$('.step', sec), pager: $$('.split__pager i', sec), count: $('[data-split-current]', sec), morph: m, cur: -1, n: parseInt(getComputedStyle(sec).getPropertyValue('--steps'), 10) || 1 };

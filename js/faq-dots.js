@@ -1,12 +1,13 @@
-/* Полутон из точек в тёмной панели частых вопросов.
-   Каждый вопрос — своя цифра-ответ: атрибуты data-dots (цифра, [в скобках] — красным), data-dots-pre (о чём),
+/* Полутон из точек в тёмных панелях: частые вопросы и знак в «Принципах».
+   Каждый вопрос — своя цифра-ответ: атрибуты data-dots (цифра, [в скобках] — красным, | — новая строка), data-dots-pre (о чём),
    data-dots-cap (пояснение) на <details>. В цифре можно сослаться на данные страницы:
    {stat:rate-max} — текст [data-stat="rate-max"] внутри ответа, {objects} — число из [data-objects-count],
    {regions} — «в 4 регионах» из [data-regions-in].
    Точки стоят на шестигранной сетке: размер точки — заливка цифры под ней, свет падает сверху слева
    и медленно гуляет (на компьютере — за курсором). Смена ответа — волна слева направо: точки сжимаются
    и раздуваются уже по новой цифре. Открыт вопрос — его ответ; наведение на вопрос — подсказка;
-   все закрыты — ответы идут по кругу. */
+   все закрыты — ответы идут по кругу. Вместо ответов можно дать картинку (opts.image — знак компании):
+   красные части рисуются красными точками. Панель снова на экране — цифра или знак собирается заново. */
 (function () {
   'use strict';
   var AS = window.AS = window.AS || {};
@@ -61,11 +62,20 @@
     this.states = []; this.cur = -1; this.t0 = 0; this.visible = false; this.lightA = 0; this.aim = null;
     var self = this;
     canvas._ht = this;   // для проверки из консоли
+    if (this.opts.image) {
+      // знак ещё грузится — точек нет; загрузился — собирается волной
+      this.img = new Image();
+      this.img.onload = function () { self.states = []; self.replay(); };
+      this.img.src = new URL(this.opts.image, document.baseURI).href;
+    }
+    this.count = this.items.length || (this.img ? 1 : 0);
     this.resize();
     new ResizeObserver(function () { self.resize(); }).observe(canvas);
     if ('IntersectionObserver' in window) new IntersectionObserver(function (es) {
-      self.visible = es[0].isIntersecting; if (self.visible) self.kick();
-    }, { rootMargin: '100px' }).observe(canvas);
+      var v = es[0].isIntersecting;
+      if (v && !self.visible) self.replay();
+      self.visible = v;
+    }, { threshold: 0.25 }).observe(canvas);
     else this.visible = true;
     this.wire();
     this.pick();
@@ -134,7 +144,7 @@
     var oldC = this.curC;
     this.curC = new Float32Array(this.n); this.curR = new Uint8Array(this.n);
     this.fromC = new Float32Array(this.n); this.fromR = new Uint8Array(this.n);
-    this.states = [];
+    this.states = []; this.empty = null;
     if (oldC && this.cur >= 0) { var s = this.state(this.cur); this.curC.set(s.c); this.curR.set(s.r); this.fromC.set(s.c); this.fromR.set(s.r); this.t0 = 0; }
     this.kick();
   };
@@ -142,24 +152,56 @@
   // маска цифры → заливка под каждой точкой сетки (среднее по квадрату ~2 шага, через суммы)
   Halftone.prototype.state = function (i) {
     if (this.states[i]) return this.states[i];
-    var d = this.items[i], b = this.box, k = this.k, W = Math.ceil(this.w), H = Math.ceil(this.h);
-    var pr = parts(fill(d.dataset.dots, d)), full = pr.map(function (q) { return q[0]; }).join('');
+    var b = this.box, k = this.k, W = Math.ceil(this.w), H = Math.ceil(this.h);
     var mc = document.createElement('canvas'); mc.width = W; mc.height = H;
-    var x = mc.getContext('2d'), FD = css('--f-display', '"Wix Madefor Display", sans-serif');
+    var x = mc.getContext('2d'), L = this.items.length ? this.text(x, this.items[i]) : this.picture(x);
+    if (!L) return this.empty || (this.empty = { c: new Float32Array(this.n), r: new Uint8Array(this.n), pre: '', lines: [], top: 0, bot: 0 });
+    var cv = this.cover(x, W, H, L.gTop, L.gBot);
+    return (this.states[i] = { c: cv.c, r: cv.r, pre: L.pre, lines: L.lines, top: L.top, bot: L.bot });
+  };
+  // знак: по центру области, во всю её высоту (не выше 280 px)
+  Halftone.prototype.picture = function (x) {
+    var im = this.img, b = this.box, k = this.k;
+    if (!im || !im.complete || !im.naturalWidth) return null;
+    var gTop = b.y0 + 4 * k, gBot = b.y1 - 4 * k, hh = Math.min(gBot - gTop, 280 * k, (b.x1 - b.x0) * im.naturalHeight / im.naturalWidth);
+    var ww = hh * im.naturalWidth / im.naturalHeight, y0 = (gTop + gBot - hh) / 2;
+    x.drawImage(im, b.cx - ww / 2, y0, ww, hh);
+    return { gTop: y0, gBot: y0 + hh, pre: '', lines: [], top: y0, bot: y0 + hh };
+  };
+  // ответ: цифра шрифтом заголовков, сверху «о чём», снизу пояснение
+  Halftone.prototype.text = function (x, d) {
+    var b = this.box, k = this.k, FD = css('--f-display', '"Wix Madefor Display", sans-serif');
+    // «Не|нужен» — две строки: слово крупнее и читается в точках
+    var rows = fill(d.dataset.dots, d).split('|').map(parts);
     var up = function (t) { return (t || '').toUpperCase(); }, rw = b.x1 - b.x0;
     monoFont(x, 600, k);
     var lines = wrap(x, up(fill(d.dataset.dotsCap || '', d)), rw);
     if ('letterSpacing' in x) x.letterSpacing = '0px';
-    x.font = '800 100px ' + FD; x.textBaseline = 'alphabetic';
-    var m = x.measureText(full), asc = m.actualBoundingBoxAscent, des = m.actualBoundingBoxDescent;
+    x.textBaseline = 'alphabetic';
+    // слова — чуть тоньше цифр: у «ж», «е» остаются просветы между точками
+    var wt = /[а-яё]{2}/i.test(d.dataset.dots) ? 700 : 800;
+    function measure(fs) {
+      x.font = wt + ' ' + fs + 'px ' + FD;
+      return rows.map(function (pr) {
+        var m = x.measureText(pr.map(function (q) { return q[0]; }).join(''));
+        return { w: m.width, asc: m.actualBoundingBoxAscent, des: m.actualBoundingBoxDescent };
+      });
+    }
+    var LH = 0.86, ms = measure(100), last = ms.length - 1;
+    var maxW = Math.max.apply(null, ms.map(function (r) { return r.w; })), totH = ms[0].asc + last * 100 * LH + ms[last].des;
     // место под цифру: сверху — подпись «о чём», снизу — пояснение (в две строки — ниже на строку)
     var gTop = b.y0 + 26 * k, gBot = b.y1 - 30 * k - (lines.length > 1 ? 17 * k : 0);
-    // не выше 200 px: короткий ответ («0») не должен давить на заголовок и значок справа
-    var fs = Math.min(100 * rw * 0.92 / m.width, 100 * (gBot - gTop) / (asc + des), 100 * 200 * k / (asc + des));
-    x.font = '800 ' + fs + 'px ' + FD;
-    m = x.measureText(full); asc = m.actualBoundingBoxAscent; des = m.actualBoundingBoxDescent;
-    var tx = b.cx - m.width / 2, ty = (gTop + gBot) / 2 + (asc - des) / 2;
-    pr.forEach(function (q) { x.fillStyle = q[1] ? '#f00' : '#fff'; x.fillText(q[0], tx, ty); tx += x.measureText(q[0]).width; });
+    // одна строка — не выше 200 px: короткий ответ («0») не должен давить на заголовок и значок справа
+    var fs = Math.min(100 * rw * 0.92 / maxW, 100 * (gBot - gTop) / totH, last ? 1e9 : 100 * 200 * k / totH);
+    ms = measure(fs);
+    var hh = ms[0].asc + last * fs * LH + ms[last].des, top = (gTop + gBot - hh) / 2, by = top + ms[0].asc;
+    rows.forEach(function (pr, j) {
+      var tx = b.cx - ms[j].w / 2, ty = by + j * fs * LH;
+      pr.forEach(function (q) { x.fillStyle = q[1] ? '#f00' : '#fff'; x.fillText(q[0], tx, ty); tx += x.measureText(q[0]).width; });
+    });
+    return { gTop: gTop, gBot: gBot, pre: up(fill(d.dataset.dotsPre || '', d)), lines: lines, top: top, bot: top + hh };
+  };
+  Halftone.prototype.cover = function (x, W, H, gTop, gBot) {
     var px = x.getImageData(0, 0, W, H).data;
     // суммы по прямоугольникам: заливка и доля красного
     var SA = new Float32Array((W + 1) * (H + 1)), SR = new Float32Array((W + 1) * (H + 1));
@@ -186,17 +228,22 @@
       c[n] = Math.sqrt(cov);
       var red = box(SR, X, Y, h1); r[n] = red > box(SA, X, Y, h1) * 0.5 ? 1 : 0;
     }
-    return (this.states[i] = { c: c, r: r, pre: up(fill(d.dataset.dotsPre || '', d)), lines: lines, top: ty - asc, bot: ty + des });
+    return { c: c, r: r };
   };
 
   Halftone.prototype.show = function (i) {
-    if (!this.items.length || i === this.cur) return;
+    if (!this.count || i === this.cur) return;
     // волна начинается с того, что видно сейчас (даже если прошлая волна не закончилась)
     this.fromC.set(this.curC); this.fromR.set(this.curR);
     this.prev = this.cur; this.cur = i; this.t0 = performance.now();
     this.kick();
   };
   Halftone.prototype.kick = function () { this.dirty = true; };
+  // собрать текущую картинку заново из пустоты
+  Halftone.prototype.replay = function () {
+    if (!this.fromC || reduce) return;
+    this.fromC.fill(0); this.fromR.fill(0); this.prev = -1; this.t0 = performance.now();
+  };
 
   Halftone.prototype.loop = function (now) {
     requestAnimationFrame(this.loop);
@@ -204,7 +251,7 @@
     if (now - (this.last || 0) < 1000 / 30 - 2) return;
     this.last = now;
     // по кругу, пока ни один вопрос не открыт и курсор не на вопросе
-    if (this.cycling && this.hover == null && !reduce && now > this.nextAt && now - this.t0 > 1500) {
+    if (this.cycling && this.items.length > 1 && this.hover == null && !reduce && now > this.nextAt && now - this.t0 > 1500) {
       this.nextAt = now + CYCLE; this.show((this.cur + 1) % this.items.length);
     }
     var s = this.state(this.cur), ctx = this.ctx, b = this.box, k = this.k, p = this.p, n = this.n;
