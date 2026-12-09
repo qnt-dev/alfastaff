@@ -518,13 +518,16 @@
     var segs = 240, lw = 1 / px;
     var ringGeo = keep(new T.RingGeometry(R - lw, R + lw, segs, 1)); ringGeo.rotateX(-Math.PI / 2);
     var ringMesh = new T.Mesh(ringGeo, red); ringMesh.frustumCulled = false;
+    // та часть кольца, что за зданиями, видна бледно сквозь них: точка линии может встать в любое место кольца
+    var ghost = keep(red.clone()); ghost.depthFunc = T.GreaterDepth; ghost.opacity = .32;
+    var ghostMesh = new T.Mesh(ringGeo, ghost); ghostMesh.frustumCulled = false; ghostMesh.renderOrder = 1;
     ringGeo.setDrawRange(0, 0);
     var R2 = R + 10 / px, M = Math.round(2 * Math.PI * R2 * px / 8);
     var dotGeo = keep(new T.CircleGeometry(1.2 / px, 10)); dotGeo.rotateX(-Math.PI / 2);
     var dots = new T.InstancedMesh(dotGeo, red, M), m4 = new T.Matrix4();
     for (var i = 0; i < M; i++) { var a = i / M * Math.PI * 2; m4.makeTranslation(Math.cos(a) * R2, 0, Math.sin(a) * R2); dots.setMatrixAt(i, m4); }
     dots.count = 0; dots.frustumCulled = false;
-    var group = new T.Group(); group.position.set(c[0], .012, c[1]); group.add(ringMesh, dots);
+    var group = new T.Group(); group.position.set(c[0], .012, c[1]); group.add(ringMesh, ghostMesh, dots);
     buildingsRoot.add(group);
     var samples = [], dirs = [];
     for (var j = 0; j < 144; j++) {
@@ -559,7 +562,7 @@
       facts: facts, cur: -1, active: 0, last: null, started: null, switchAt: 0, settled: true, hover: false,
       front: samples.map(function () { return 0; }), side: 1, cap: 9, ls: 2, planned: false, replan: false,
       barX: [], barDY: 0, boxLeft: 0, boxBottom: 0, dotShown: false, growAt: 0,
-      R: R, G: null, angle: 0, angleFrom: 0, angleTo: 0, moveAt: -1e9, camDir: [0, 1], P: [0, 0], pt: new T.Vector3(),
+      R: R, G: null, lastAngle: null, moveFor: 650, angle: 0, angleFrom: 0, angleTo: 0, moveAt: -1e9, camDir: [0, 1], P: [0, 0], pt: new T.Vector3(),
       projected: new T.Vector3(), cam: new T.Vector3() };
     function hold(on) { if (hud && hud.ring) hud.hover = on; }
     [box, hit].forEach(function (el) {
@@ -597,27 +600,34 @@
     h.pt.set(h.center.x + Math.cos(angle) * h.R, h.center.y, h.center.z + Math.sin(angle) * h.R);
     return projectRing(h.pt, out);
   }
-  // Новое место линии на кольце для значения index — случайная точка видимой части кольца, от которой линия
-  // к полоске этого значения на всём её ходу идёт наискосок (25–80°), не переходит через вертикаль и вмещает слово.
-  // Берём точку подальше от нынешней, чтобы линия заметно переезжала.
+  // Новое место линии на кольце для значения index — случайная точка кольца по всему кругу (за зданиями кольцо
+  // видно бледно). Отбрасываем только точки прямо под полоской этого значения (линия стала бы вертикальной и слово
+  // перевернулось бы на ходу), точку на плашке с координатами и слишком короткую для слова линию.
+  // Берём точку подальше от нынешней и от прошлой, чтобы линия заметно переезжала и не ходила туда-обратно.
+  // Вероятность точки — по длине её участка кольца на экране: иначе места копились бы у левого и правого края овала.
   function pickSpot(index) {
     var h = hud, f = h.facts[index], bar = h.barX[index], x0 = h.boxLeft + bar[0], x1 = x0 + bar[1], y = h.boxBottom - h.barDY;
     var n = h.samples.length, ok = [], far = [];
     for (var i = 0; i < n; i++) {
       var p = h.screen[i];
-      if (h.front[i] < -.2 || p[1] - y < 50 || (x0 - p[0]) * (x1 - p[0]) <= 0) continue;
-      if (h.G && Math.hypot(p[0] - h.G[0], p[1] - h.G[1]) < 44) continue;   // не садимся на плашку с координатами
+      if (p[1] - y < 40 || (x0 - 10 - p[0]) * (x1 + 10 - p[0]) <= 0) continue;
+      if (h.G && Math.hypot(p[0] - h.G[0], p[1] - h.G[1]) < 30) continue;
       var good = [x0, x1].every(function (x) {
         var ang = Math.atan2(p[1] - y, Math.abs(x - p[0])) * 180 / Math.PI;
-        return ang >= 25 && ang <= 80 && Math.hypot(x - p[0], p[1] - y) >= f.len + 2 * RING_GAP + 24;
+        return ang >= 15 && ang <= 86 && Math.hypot(x - p[0], p[1] - y) >= f.len + 2 * RING_GAP + 24;
       });
       if (!good) continue;
-      var a = i / n * Math.PI * 2;
-      ok.push(a);
-      if (Math.abs(Math.atan2(Math.sin(a - h.angle), Math.cos(a - h.angle))) > .7) far.push(a);
+      var a = i / n * Math.PI * 2, q = h.screen[(i + 1) % n], spot = { a: a, w: Math.hypot(q[0] - p[0], q[1] - p[1]) };
+      var away = function (b) { return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > .7; };
+      ok.push(spot);
+      if (away(h.angle) && (h.lastAngle == null || away(h.lastAngle))) far.push(spot);
     }
     var list = far.length ? far : ok;
-    return list.length ? list[Math.floor(Math.random() * list.length)] : h.angle;
+    if (!list.length) return h.angle;
+    var sum = list.reduce(function (t, x) { return t + x.w; }, 0), r = Math.random() * sum;
+    for (var j = 0; j < list.length - 1 && r > list[j].w; j++) r -= list[j].w;
+    h.lastAngle = h.angle;
+    return list[j].a;
   }
   // Окошко стоит над макетом, на тёмном фоне. Линия к кольцу прицеплена к полоскам хода в окошке: её верхний
   // конец едет вместе с красным заполнением слева направо (drawRing). Место окошка подбираем так, чтобы на всём
@@ -685,11 +695,10 @@
     var h = hud, n = h.facts.length, f, first = h.cur < 0;
     h.cur = ((index % n) + n) % n; h.active = 0; h.switchAt = now; h.settled = false;
     if (first) h.growAt = now;
-    else {   // линия переезжает к новому месту по той дуге кольца, что ближе к камере
-      var from = h.angle, to = pickSpot(h.cur), d = Math.atan2(Math.sin(to - from), Math.cos(to - from)), alt = d > 0 ? d - 2 * Math.PI : d + 2 * Math.PI;
-      var fr = function (a) { return Math.cos(a) * h.camDir[0] + Math.sin(a) * h.camDir[1]; };
-      if (fr(from + alt / 2) > fr(from + d / 2)) d = alt;
+    else {   // линия переезжает к новому месту по короткой дуге кольца
+      var from = h.angle, to = pickSpot(h.cur), d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
       h.angleFrom = from; h.angleTo = from + d; h.moveAt = now;
+      h.moveFor = Math.min(1100, 450 + 400 * Math.abs(d) / Math.PI);   // длинная дуга — чуть дольше
     }
     f = h.facts[h.cur];
     h.value.dataset.value = f.value;
@@ -723,8 +732,8 @@
     var f = h.facts[h.cur], dur = ringDuration(f);
     if (h.active >= dur) { showFact(h.cur + 1, now); f = h.facts[h.cur]; dur = ringDuration(f); }
     h.bars.forEach(function (bar, i) { bar.style.transform = 'scaleX(' + (i < h.cur ? 1 : i > h.cur ? 0 : Math.min(1, h.active / dur)).toFixed(3) + ')'; });
-    // точка на кольце: при смене значения едет по дуге к новому месту (0,65 с)
-    var mv = reduced ? 1 : T.MathUtils.clamp((now - h.moveAt) / 650, 0, 1), me = mv < .5 ? 4 * mv * mv * mv : 1 - Math.pow(2 - 2 * mv, 3) / 2;
+    // точка на кольце: при смене значения едет по дуге к новому месту (0,45–1,1 с)
+    var mv = reduced ? 1 : T.MathUtils.clamp((now - h.moveAt) / h.moveFor, 0, 1), me = mv < .5 ? 4 * mv * mv * mv : 1 - Math.pow(2 - 2 * mv, 3) / 2;
     h.angle = h.angleFrom + (h.angleTo - h.angleFrom) * me;
     var P = ringPoint(h.angle, h.P);
     // одна прямая от края красного заполнения полосок до кольца
@@ -757,7 +766,7 @@
     }).join(' '));
     if (h.settled) return;
     // смена значения: слово и число собираются из случайных знаков, подпись проявляется
-    var wp = T.MathUtils.clamp((age - (h.moveAt === h.switchAt ? 650 : 60)) / 420, 0, 1), wn = Math.floor(wp * f.word.length);
+    var wp = T.MathUtils.clamp((age - (h.moveAt === h.switchAt ? h.moveFor : 60)) / 420, 0, 1), wn = Math.floor(wp * f.word.length);
     h.wordDone.textContent = f.word.slice(0, wn); h.wordCipher.textContent = ringCipher(f.word, wn, frame);
     var vp = T.MathUtils.clamp((age - 140) / 420, 0, 1), vn = Math.floor(vp * f.value.length);
     h.valueDone.textContent = f.value.slice(0, vn); h.valueCipher.textContent = ringCipher(f.value, vn, frame);
