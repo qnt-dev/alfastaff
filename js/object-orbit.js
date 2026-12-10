@@ -385,7 +385,7 @@
   var hudBoxObserver = new ResizeObserver(sizeHud);
   function openHud() {
     if (!bigScene || !roofAnchors) return;
-    if (RING_HUD[object.id] && openRing()) return;
+    if (openRing()) return;   // у объекта без данных для кольца — прежние три выноски
     var layer = document.createElement('div');
     layer.className = 'orbit-hud';
     layer.setAttribute('aria-hidden', 'true');
@@ -510,14 +510,14 @@
       note.settled = progress === 1;
     });
   }
-  /* ---------- Кольцо и выноска по очереди (проба 09.12, пока только Софьино) ----------
+  /* ---------- Кольцо и выноска по очереди (проба на Софьино 09.12, с 10.12 на всех объектах) ----------
      Вокруг главного склада на земле — красное кольцо и пунктир из точек; они поворачиваются вместе с макетом.
      Рядом — белое окошко с одним значением. К кольцу его ведёт слово (ЗАРПЛАТА, АВАНС…) и тонкий хвост.
      Слово и окошко стоят на месте, за точкой на кольце идёт только хвост — так текст не дрожит при покачивании.
      Значения сменяются сами (3,5–5 с, по длине текста). Наведение на окошко или слово держит значение,
      нажатие показывает следующее, кнопка паузы под макетом останавливает и смену. В окошке — данные,
      которых нет в белой карточке слева: верх ставки, аванс, жильё, дорога, питание, вахта, кто нужен. */
-  var RING_HUD = { 'ym-sofyino': true }, RING_GAP = 13;
+  var RING_GAP = 13;
   var primaryFootprint = null;
   var SVGNS = 'http://www.w3.org/2000/svg';
   function ringFacts(o) {
@@ -533,11 +533,21 @@
     if (home) add('Жильё', home[1], home[2] + (o.hostel ? ' · ' + o.hostel.split(',')[0] : ''));
     var road = (o.transport || '').split(' · ');
     if (road[1]) add('Дорога', road[1], road[0]);
-    if (o.mealsFull) add('Питание', o.mealsFull.replace(/\s+—\s+/, ' '));
+    else if (road[0]) {   // время в таблице не указано: «пешком / до объекта», «транспорт / корпоративный, до объекта»
+      var how = road[0].replace(/\s+до объекта$/, ''), kind = /^(\S+)\s+(транспорт)$/.exec(how);
+      add('Дорога', kind ? kind[2] : how, (kind ? kind[1] + ', ' : '') + 'до объекта');
+    }
+    if (o.mealsFull) {   // «обед (ланч-бокс) — бесплатно», «не предоставляется; есть столовая»: в окошке коротко, подробность ниже
+      var meal = o.mealsFull, more = [];
+      meal = meal.replace(/\s*\(([^)]+)\)/, function (_, x) { more.push(x); return ''; });
+      var cut = /^(.+?)[;,]\s*(.+)$/.exec(meal);
+      if (cut) { meal = cut[1]; more.push(cut[2]); }
+      add('Питание', meal.replace(/\s+—\s+/, ' '), more.join(' · '));
+    }
     var terms = o.vakhta || [];
     if (o.minShifts) add('Вахта', 'от ' + o.minShifts + nb + smen(o.minShifts),
       terms.length > 1 ? 'на выбор: ' + terms.slice(0, -1).join(', ') + ' или ' + terms[terms.length - 1] + ' смен' : '');
-    var who = /^(.+?),\s*([\d–-]+\s*лет)$/.exec(o.who || '');
+    var who = /^(.+?),\s*((?:до\s+)?[\d–-]+\s*лет)$/.exec(o.who || '');
     if (who) add('Кто нужен', who[2], who[1]);
     return list;
   }
@@ -679,50 +689,70 @@
   function sizeRing() {
     var h = hud, mobile = !view.cut, st = h.box.style;
     h.svg.setAttribute('viewBox', '0 0 ' + mainSize.join(' '));
-    var maxW = mobile ? 200 : 236, boxH = 0, boxW = 0;
-    st.width = ''; st.maxWidth = maxW + 'px';
-    // размер окошка — по самому длинному значению: окошко не прыгает от шага к шагу и не наезжает на макет
-    var was = [h.value.dataset.value, h.note.textContent, h.note.hidden];
-    h.facts.forEach(function (f) { h.value.dataset.value = f.value; h.note.textContent = f.note; h.note.hidden = !f.note; boxH = Math.max(boxH, h.box.offsetHeight); boxW = Math.max(boxW, h.box.offsetWidth); });
-    h.value.dataset.value = was[0] || ''; h.note.textContent = was[1]; h.note.hidden = was[2];
-    st.width = boxW + 'px';
-    // где полоски хода внутри окошка: x от левого края, середина по высоте — от нижнего края
-    h.barX = h.bars.map(function (b) { return [b.parentNode.offsetLeft, b.parentNode.offsetWidth]; });
-    var i0 = h.bars[0].parentNode;
-    h.barDY = h.box.offsetHeight - (i0.offsetTop + i0.offsetHeight / 2);
-    var b0 = h.barX[0][0], b1 = h.barX[h.barX.length - 1][0] + h.barX[h.barX.length - 1][1], bm = (b0 + b1) / 2;
+    var maxW = mobile ? 200 : 236;
+    // размер окошка — по самому длинному значению: окошко не прыгает от шага к шагу и не наезжает на макет.
+    // Длинное значение в одну строку («не предоставляется») раздвигает окошко шире обычного.
+    // Если окошко с длинной подписью не помещается над макетом (телефон, жильё в Свияжске — 4 строки), оно поднялось бы
+    // на строку «Объект на сфере»: тогда пробуем окошко шире, до 270 px, — подпись встаёт в 3 строки.
+    var rx = mapRadius * view.px, ry = rx * Math.sin(VIEW.elevation), cy = mainSize[1] / 2 + view.y, top = mobile ? -10 : 14;
+    var was = [h.value.dataset.value, h.note.textContent, h.note.hidden], cs = getComputedStyle(h.box), valueW = 0;
+    st.width = ''; st.maxWidth = 'none';
+    h.facts.forEach(function (f) { h.value.dataset.value = f.value; valueW = Math.max(valueW, h.value.scrollWidth); });
+    valueW = Math.ceil(valueW + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
     var fs = parseFloat(getComputedStyle(h.word).fontSize) || 12.5;
     h.cap = .73 * fs; h.ls = .16 * fs;
     h.facts.forEach(function (f) { h.wordDone.textContent = f.word; h.wordCipher.textContent = ''; f.len = h.word.getComputedTextLength(); });
     if (h.cur >= 0) h.wordDone.textContent = h.facts[h.cur].word;
     var longest = Math.max.apply(null, h.facts.map(function (f) { return f.len; }));
-    var rx = mapRadius * view.px, ry = rx * Math.sin(VIEW.elevation), cy = mainSize[1] / 2 + view.y;
     function rimTop(x) { var u = (x - view.x) / rx; return Math.abs(u) >= 1 ? Infinity : cy - ry * Math.sqrt(1 - u * u); }
     function rimOver(l, r) { return l <= view.x && view.x <= r ? cy - ry : Math.min(rimTop(l), rimTop(r)); }
-    var lo = view.cut ? view.cut.extension + 16 : 8, hi = mainSize[0] - 8, top = mobile ? -10 : 14;   // на телефоне окошко может подняться над сценой
-    var Lmin = longest + 2 * RING_GAP + 2 * (mobile ? 16 : 24), best = null;
+    var lo = view.cut ? view.cut.extension + 16 : 8, hi = mainSize[0] - 8;   // top: на телефоне окошко может подняться над сценой
+    // окошко не заходит на крестик закрытия (на телефоне высокое окошко поднимается к нему)
+    var sr = sceneEl.getBoundingClientRect(), xr = closeButton.getBoundingClientRect();
+    var X = [xr.left - sr.left - 6, xr.top - sr.top - 6, xr.right - sr.left + 6, xr.bottom - sr.top + 6];
+    var Lmin = longest + 2 * RING_GAP + 2 * (mobile ? 16 : 24);
     ringScreen();
-    [1, -1].forEach(function (side) {
-      for (var deg = 35; deg <= 75; deg += 5) for (var i = 0; i < h.screen.length; i += 2) {
-        // перебираем точки видимой части кольца и наклон линии к середине полосок
-        if (h.front[i] < -.25) continue;
-        var a = deg * Math.PI / 180, d = [side * Math.cos(a), -Math.sin(a)], P = h.screen[i], L = Lmin, A, left;
-        for (;; L += 4) {   // A — середина полосок; удлиняем линию, пока окошко не поднимется над дальним краем круга
-          A = [P[0] + d[0] * L, P[1] + d[1] * L];
-          left = Math.min(Math.max(A[0] - bm, lo), hi - boxW);
-          if (A[1] + h.barDY <= rimOver(left, left + boxW) - 10 || L > 1200) break;
+    function layout(limit) {
+      var boxH = 0, boxW = 0, best = null;
+      st.width = ''; st.maxWidth = Math.max(limit, valueW) + 'px';
+      h.facts.forEach(function (f) { h.value.dataset.value = f.value; h.note.textContent = f.note; h.note.hidden = !f.note; boxH = Math.max(boxH, h.box.offsetHeight); boxW = Math.max(boxW, h.box.offsetWidth); });
+      h.value.dataset.value = was[0] || ''; h.note.textContent = was[1]; h.note.hidden = was[2];
+      st.width = boxW + 'px';
+      // где полоски хода внутри окошка: x от левого края, середина по высоте — от нижнего края
+      h.barX = h.bars.map(function (b) { return [b.parentNode.offsetLeft, b.parentNode.offsetWidth]; });
+      var i0 = h.bars[0].parentNode;
+      h.barDY = h.box.offsetHeight - (i0.offsetTop + i0.offsetHeight / 2);
+      var b0 = h.barX[0][0], b1 = h.barX[h.barX.length - 1][0] + h.barX[h.barX.length - 1][1], bm = (b0 + b1) / 2;
+      [1, -1].forEach(function (side) {
+        for (var deg = 35; deg <= 75; deg += 5) for (var i = 0; i < h.screen.length; i += 2) {
+          // перебираем точки видимой части кольца и наклон линии к середине полосок
+          if (h.front[i] < -.25) continue;
+          var a = deg * Math.PI / 180, d = [side * Math.cos(a), -Math.sin(a)], P = h.screen[i], L = Lmin, A, left;
+          for (;; L += 4) {   // A — середина полосок; удлиняем линию, пока окошко не поднимется над дальним краем круга
+            A = [P[0] + d[0] * L, P[1] + d[1] * L];
+            left = Math.min(Math.max(A[0] - bm, lo), hi - boxW);
+            if (A[1] + h.barDY <= rimOver(left, left + boxW) - 10 || L > 1200) break;
+          }
+          var pen = 0;
+          [left + b0, left + b1].forEach(function (x) {   // наклон линии в начале и в конце хода
+            var ang = Math.atan2(P[1] - A[1], Math.abs(x - P[0])) * 180 / Math.PI;
+            pen += 3 * (Math.max(0, ang - 70) + Math.max(0, 30 - ang));
+          });
+          if ((left + b0 - P[0]) * (left + b1 - P[0]) < 0) pen += 400;   // через вертикаль слово перевернулось бы
+          var rise = Math.max(0, top - (A[1] + h.barDY - boxH)), over = rise + Math.max(0, lo - left);
+          var ow = Math.min(left + boxW, X[2]) - Math.max(left, X[0]), oh = Math.min(A[1] + h.barDY, X[3]) - Math.max(A[1] + h.barDY - boxH, X[1]);
+          if (ow > 0 && oh > 0) over += 3 * Math.min(ow, oh);
+          var score = 4 * over + pen + .5 * Math.abs(deg - 50) + (side > 0 ? 0 : 4) + .04 * L;
+          if (!best || score < best.score) best = { score: score, side: side, A: A, i: i, left: left, rise: rise };
         }
-        var pen = 0;
-        [left + b0, left + b1].forEach(function (x) {   // наклон линии в начале и в конце хода
-          var ang = Math.atan2(P[1] - A[1], Math.abs(x - P[0])) * 180 / Math.PI;
-          pen += 3 * (Math.max(0, ang - 70) + Math.max(0, 30 - ang));
-        });
-        if ((left + b0 - P[0]) * (left + b1 - P[0]) < 0) pen += 400;   // через вертикаль слово перевернулось бы
-        var over = Math.max(0, top - (A[1] + h.barDY - boxH)) + Math.max(0, lo - left);
-        var score = 4 * over + pen + .5 * Math.abs(deg - 50) + (side > 0 ? 0 : 4) + .04 * L;
-        if (!best || score < best.score) best = { score: score, side: side, A: A, i: i, left: left };
-      }
-    });
+      });
+      return best;
+    }
+    var best = layout(maxW), wide = Math.min(mainSize[0] - 16, 270);
+    if (best && best.rise > 0 && wide > maxW) {
+      var wider = layout(wide);
+      if (wider && wider.rise < best.rise) best = wider; else best = layout(maxW);
+    }
     if (best) {
       h.side = best.side; h.boxLeft = best.left; h.boxBottom = best.A[1] + h.barDY;
       h.angle = h.angleFrom = h.angleTo = best.i / h.samples.length * Math.PI * 2; h.moveAt = -1e9;
