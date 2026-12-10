@@ -511,7 +511,10 @@
     });
   }
   /* ---------- Кольцо и выноска по очереди (проба на Софьино 09.12, с 10.12 на всех объектах) ----------
-     Вокруг главного склада на земле — красное кольцо и пунктир из точек; они поворачиваются вместе с макетом.
+     Вокруг главного склада на земле — красный контур и пунктир из точек; они поворачиваются вместе с макетом.
+     Контур идёт по форме здания: скруглённый прямоугольник вдоль склада, ~14 px от стен (10.12; круг у длинных
+     складов выходил на весь макет, и точка линии вставала на газон далеко от стены). «Угол» точки на контуре —
+     доля пути по нему (0…2π), как угол у прежнего круга: точка едет по контуру равномерно.
      Рядом — белое окошко с одним значением. К кольцу его ведёт слово (ЗАРПЛАТА, АВАНС…) и тонкий хвост.
      Слово и окошко стоят на месте, за точкой на кольце идёт только хвост — так текст не дрожит при покачивании.
      Значения сменяются сами (3,5–5 с, по длине текста). Наведение на окошко или слово держит значение,
@@ -558,38 +561,78 @@
       return set[((i + from) * 7 + frame * 3) % set.length];
     });
   }
+  // Контур вокруг здания fp (точки [x, z]): прямоугольник по оси здания (сторона, при которой он самый маленький),
+  // раздвинутый на m и скруглённый. at(s, o, lim) — точка на доле пути s ∈ [0, 1) и наружу на o, относительно
+  // центра: [x, z, nx, nz]; если точка вышла бы за край макета (радиус lim от центра макета), она прижимается к краю.
+  function ringContour(fp, m, mapR) {
+    var best = null;
+    fp.forEach(function (p, i) {
+      var q = fp[(i + 1) % fp.length], ex = q[0] - p[0], ez = q[1] - p[1], el = Math.hypot(ex, ez);
+      if (el < 1e-6) return;
+      var u = [ex / el, ez / el], v = [-u[1], u[0]], b = [Infinity, -Infinity, Infinity, -Infinity];
+      fp.forEach(function (r) {
+        var a = r[0] * u[0] + r[1] * u[1], w = r[0] * v[0] + r[1] * v[1];
+        b[0] = Math.min(b[0], a); b[1] = Math.max(b[1], a); b[2] = Math.min(b[2], w); b[3] = Math.max(b[3], w);
+      });
+      var area = (b[1] - b[0]) * (b[3] - b[2]);
+      if (!best || area < best.area - 1e-9) best = { area: area, u: u, v: v, b: b };
+    });
+    var u = best.u, v = best.v, b = best.b, mu = (b[0] + b[1]) / 2, mv = (b[2] + b[3]) / 2;
+    var center = [u[0] * mu + v[0] * mv, u[1] * mu + v[1] * mv];
+    var hw = (b[1] - b[0]) / 2 + m, hh = (b[3] - b[2]) / 2 + m, rc = Math.min(1.6 * m, hw, hh), sa = hw - rc, sc = hh - rc;
+    // отрезки по кругу против часовой: правая сторона от середины, углы и стороны; дуга — [центр x, y, угол начала]
+    var parts = [[sc, 'l', hw, 0, 0, 1], [rc * Math.PI / 2, 'a', sa, sc, 0], [2 * sa, 'l', sa, hh, -1, 0], [rc * Math.PI / 2, 'a', -sa, sc, Math.PI / 2],
+      [2 * sc, 'l', -hw, sc, 0, -1], [rc * Math.PI / 2, 'a', -sa, -sc, Math.PI], [2 * sa, 'l', -sa, -hh, 1, 0], [rc * Math.PI / 2, 'a', sa, -sc, 1.5 * Math.PI],
+      [sc, 'l', hw, -sc, 0, 1]];
+    var total = parts.reduce(function (t, x) { return t + x[0]; }, 0);
+    function at(s, o, lim) {
+      var d = s * total, k = 0;
+      while (k < parts.length - 1 && d > parts[k][0]) d -= parts[k++][0];
+      var g = parts[k], x, y, nx, ny;
+      if (g[1] === 'l') { x = g[2] + g[4] * d; y = g[3] + g[5] * d; nx = g[5]; ny = -g[4]; }
+      else { var t = g[4] + (rc > 0 ? d / rc : 0); nx = Math.cos(t); ny = Math.sin(t); x = g[2] + rc * nx; y = g[3] + rc * ny; }
+      x += nx * o; y += ny * o;
+      var wx = u[0] * x + v[0] * y, wz = u[1] * x + v[1] * y, Nx = u[0] * nx + v[0] * ny, Nz = u[1] * nx + v[1] * ny;
+      var gx = center[0] + wx, gz = center[1] + wz, gl = Math.hypot(gx, gz);
+      if (lim && gl > lim) { wx = gx * lim / gl - center[0]; wz = gz * lim / gl - center[1]; }
+      return [wx, wz, Nx, Nz];
+    }
+    return { center: center, at: at, length: function (o) { return total + 2 * Math.PI * o; } };
+  }
   function openRing() {
     var facts = ringFacts(object), fp = primaryFootprint;
     if (!facts.length || !fp || !fp.length) return false;
-    var c = [0, 0];
-    fp.forEach(function (p) { c[0] += p[0] / fp.length; c[1] += p[1] / fp.length; });
-    var reach = Math.max.apply(null, fp.map(function (p) { return Math.hypot(p[0] - c[0], p[1] - c[1]); }));
-    var px = view.px, R = Math.min(reach * 1.08 + 12 / px, mapRadius - Math.hypot(c[0], c[1]) - 14 / px);
+    var px = view.px, shape = ringContour(fp, 14 / px, mapRadius);
     var disposables = [];
     function keep(x) { disposables.push(x); return x; }
     var red = keep(new T.MeshBasicMaterial({ color: '#ff3346', toneMapped: false, transparent: true, depthWrite: false, side: T.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    var segs = 240, lw = 1 / px;
-    var ringGeo = keep(new T.RingGeometry(R - lw, R + lw, segs, 1)); ringGeo.rotateX(-Math.PI / 2);
+    var segs = 320, lw = 1 / px, pos = [], index = [];
+    for (var i = 0; i <= segs; i++) {   // полоса шириной 2 px вдоль контура; рост — по 6 индексов на отрезок
+      var q = shape.at(i / segs, 0, mapRadius - 4 / px);
+      pos.push(q[0] - q[2] * lw, 0, q[1] - q[3] * lw, q[0] + q[2] * lw, 0, q[1] + q[3] * lw);
+      if (i < segs) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    }
+    var ringGeo = keep(new T.BufferGeometry());
+    ringGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); ringGeo.setIndex(index);
     var ringMesh = new T.Mesh(ringGeo, red); ringMesh.frustumCulled = false;
-    // та часть кольца, что за зданиями, видна бледно сквозь них: точка линии может встать в любое место кольца
+    // та часть контура, что за зданиями, видна бледно сквозь них: точка линии может встать в любое место контура
     var ghost = keep(red.clone()); ghost.depthFunc = T.GreaterDepth; ghost.opacity = .32;
     var ghostMesh = new T.Mesh(ringGeo, ghost); ghostMesh.frustumCulled = false; ghostMesh.renderOrder = 1;
     ringGeo.setDrawRange(0, 0);
-    var R2 = R + 10 / px, M = Math.round(2 * Math.PI * R2 * px / 8);
+    var M = Math.round(shape.length(10 / px) * px / 8);   // пунктир на 10 px снаружи, точка через 8 px
     var dotGeo = keep(new T.CircleGeometry(1.2 / px, 10)); dotGeo.rotateX(-Math.PI / 2);
     var dots = new T.InstancedMesh(dotGeo, red, M), m4 = new T.Matrix4();
-    for (var i = 0; i < M; i++) { var a = i / M * Math.PI * 2; m4.makeTranslation(Math.cos(a) * R2, 0, Math.sin(a) * R2); dots.setMatrixAt(i, m4); }
+    for (var k = 0; k < M; k++) { var d = shape.at(k / M, 10 / px, mapRadius - 3 / px); m4.makeTranslation(d[0], 0, d[1]); dots.setMatrixAt(k, m4); }
     dots.count = 0; dots.frustumCulled = false;
-    var group = new T.Group(); group.position.set(c[0], .012, c[1]); group.add(ringMesh, ghostMesh, dots);
+    var c = shape.center, group = new T.Group(); group.position.set(c[0], .012, c[1]); group.add(ringMesh, ghostMesh, dots);
     buildingsRoot.add(group);
     var samples = [], dirs = [];
     for (var j = 0; j < 144; j++) {
-      var b = j / 144 * Math.PI * 2;
-      dirs.push([Math.cos(b), Math.sin(b)]);
-      samples.push(new T.Vector3(c[0] + Math.cos(b) * R, .012, c[1] + Math.sin(b) * R));
+      var e = shape.at(j / 144, 0, mapRadius - 4 / px);
+      dirs.push([e[2], e[3]]);
+      samples.push(new T.Vector3(c[0] + e[0], .012, c[1] + e[1]));
     }
-
     var layer = document.createElement('div');
     layer.className = 'orbit-hud orbit-ring';
     layer.setAttribute('aria-hidden', 'true');
@@ -616,7 +659,7 @@
       facts: facts, cur: -1, active: 0, last: null, started: null, switchAt: 0, settled: true, hover: false,
       front: samples.map(function () { return 0; }), side: 1, cap: 9, ls: 2, planned: false, replan: false,
       barX: [], barDY: 0, boxLeft: 0, boxBottom: 0, dotShown: false, growAt: 0,
-      R: R, G: null, lastAngle: null, moveFor: 650, angle: 0, angleFrom: 0, angleTo: 0, moveAt: -1e9, camDir: [0, 1], P: [0, 0], pt: new T.Vector3(),
+      shape: shape, G: null, lastAngle: null, moveFor: 650, angle: 0, angleFrom: 0, angleTo: 0, moveAt: -1e9, camDir: [0, 1], P: [0, 0], pt: new T.Vector3(),
       projected: new T.Vector3(), cam: new T.Vector3() };
     function hold(on) { if (hud && hud.ring) hud.hover = on; }
     [box, hit].forEach(function (el) {
@@ -651,7 +694,8 @@
   }
   function ringPoint(angle, out) {
     var h = hud;
-    h.pt.set(h.center.x + Math.cos(angle) * h.R, h.center.y, h.center.z + Math.sin(angle) * h.R);
+    var s = (angle / (2 * Math.PI)) % 1, q = h.shape.at(s < 0 ? s + 1 : s, 0, mapRadius - 4 / view.px);
+    h.pt.set(h.center.x + q[0], h.center.y, h.center.z + q[1]);
     return projectRing(h.pt, out);
   }
   // Новое место линии на кольце для значения index — случайная точка кольца по всему кругу (за зданиями кольцо
