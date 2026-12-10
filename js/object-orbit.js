@@ -75,10 +75,53 @@
   var key = document.createElement('div'); key.className = 'orbit-card__key';
   key.innerHTML = '<p class="orbit-card__rate"><b></b><span></span></p><p class="orbit-card__facts"></p>';
   var keyRate = key.querySelector('.orbit-card__rate b'), keyRateNote = key.querySelector('.orbit-card__rate span'), keyFacts = key.querySelector('.orbit-card__facts');
+  // Кубик у ссылки «Условия и склад в 3D»: изометрический, без перспективы. Видимые грани с лёгкой тенью
+  // (светлее сверху), задние рёбра бледные. Кубик поворачивается на четверть оборота и стоит 2,4 с; после
+  // четверти оборота он выглядит как прежде, поэтому шаги идут без скачка. При наведении поворот сразу.
+  function cubeIcon(host) {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20'); svg.setAttribute('class', 'orbit-cube'); svg.setAttribute('aria-hidden', 'true');
+    var V = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
+    var F = [[0, 3, 2, 1, [0, 0, -1]], [4, 5, 6, 7, [0, 0, 1]], [0, 4, 7, 3, [-1, 0, 0]], [1, 2, 6, 5, [1, 0, 0]], [3, 7, 6, 2, [0, 1, 0]], [0, 1, 5, 4, [0, -1, 0]]];
+    var faces = F.map(function () { var el = document.createElementNS(NS, 'polygon'); svg.appendChild(el); return el; });
+    var tilt = 30 * Math.PI / 180, ca = Math.cos(tilt), sa = Math.sin(tilt), size = 5.2, light = [-.45, .8, .4];
+    function turn3(v, c, sn) { var x = v[0] * c + v[2] * sn, z = -v[0] * sn + v[2] * c; return [x, v[1] * ca - z * sa, v[1] * sa + z * ca]; }
+    function pose(theta) {
+      var c = Math.cos(theta), sn = Math.sin(theta);
+      var P = V.map(function (v) { var r = turn3(v, c, sn); return (10 + size * r[0]).toFixed(2) + ',' + (10 - size * r[1]).toFixed(2); });
+      F.map(function (f) {
+        var n = turn3(f[4], c, sn), lit = Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
+        return { f: f, front: n[2] > 1e-4, shade: .06 + .2 * (1 - lit) };
+      }).sort(function (a, b) { return a.front - b.front; }).forEach(function (o, k) {
+        var el = faces[k];
+        el.setAttribute('points', [P[o.f[0]], P[o.f[1]], P[o.f[2]], P[o.f[3]]].join(' '));
+        el.setAttribute('class', o.front ? 'is-front' : 'is-back');
+        el.style.fillOpacity = o.front ? o.shade.toFixed(3) : 0;
+      });
+    }
+    var base = Math.PI / 4, TURN = 950, REST = 2400, timer = 0, busy = false, seen = true;
+    pose(base);
+    if (reduced) return svg;
+    function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(2 - 2 * x, 3) / 2; }
+    function spin() {
+      clearTimeout(timer); busy = true;
+      var start = performance.now();
+      requestAnimationFrame(function frame(now) {
+        var k = Math.min(1, Math.max(0, (now - start) / TURN));
+        pose(base + Math.PI / 2 * ease(k));
+        if (k < 1) requestAnimationFrame(frame); else { pose(base); busy = false; rest(); }
+      });
+    }
+    function rest() { timer = setTimeout(function () { if (seen && !document.hidden) spin(); else rest(); }, REST); }
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }).observe(host);
+    host.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !busy) spin(); });
+    rest();
+    return svg;
+  }
   var openButton = document.createElement('button'); openButton.type = 'button'; openButton.className = 'orbit-card__open';
   openButton.setAttribute('aria-haspopup', 'dialog');
-  openButton.innerHTML = '<span class="orbit-model-entry__caption"><span class="orbit-cube" aria-hidden="true"><span class="orbit-cube__body">'
-    + '<b></b><b></b><b></b><b></b><b></b><b></b></span></span><span class="orbit-model-entry__text">Условия и склад в 3D</span><i aria-hidden="true"></i></span>';
+  openButton.innerHTML = '<span class="orbit-model-entry__caption"><span class="orbit-model-entry__text">Условия и склад в 3D</span><i aria-hidden="true"></i></span>';
+  openButton.firstChild.prepend(cubeIcon(openButton));
   var previewRoles = document.createElement('ul'); previewRoles.className = 'orbit-card__roles';
   previewRoles.setAttribute('aria-label', 'Должности');
   details.append(key, previewRoles, openButton);
