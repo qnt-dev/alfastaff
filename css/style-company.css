@@ -34,8 +34,11 @@
   --r-tile: 1rem;
   --gut: 10px; /* рамка как у референса QuantumFlux — 10px на любом экране */
   --nav-w: calc(var(--ui) * 236); /* плашка меню (слева вверху), раскрытая */
-  --nav-rest: calc(var(--ui) * 134); /* меню в покое: знак и «⋮⋮ МЕНЮ» */
-  --nav-h: calc(var(--ui) * 40);
+  --nav-sq: calc(var(--ui) * 32);   /* красный квадрат меню */
+  --nav-rest: calc(var(--nav-sq) + 2 * var(--nav-gap) + var(--gut) - 2 * var(--dock)); /* меню в покое: квадрат и поле --nav-gap вокруг */
+  --nav-h: calc(var(--nav-sq) + 2 * var(--nav-gap) + var(--gut) - 2 * var(--dock));
+  --nav-gap: 8px;   /* в покое: поле между квадратом меню и белым листом (11.12) */
+  --nav-r: 12px;    /* в покое: скругление угла врезки вокруг квадрата; раскрытое меню — 20px */
   --dock: 12px; /* наверху страницы плашка сидит во врезке листа: отступ от края экрана = поле врезки */
   --page: 88.75rem; /* ширина контента тёмных секций: 1420px при 1rem = 16px, дальше растёт пропорционально */
 
@@ -204,7 +207,7 @@ svg { shape-rendering: geometricPrecision; }
    Меню и чат раскрываются вниз ровно на ширину плашки — как её продолжение. */
 /* Меню «Врезка» (06.12): в покое — врезка тёмной рамки в левом верхнем углу, как наверху главной.
    При прокрутке врезка остаётся в углу: на белом листе — тёмный угол рамки, на тёмных блоках сливается с фоном.
-   Внутри только знак и «⋮⋮ МЕНЮ». Раскрытое меню — панель, продолжающая рамку. */
+   Внутри — красный квадрат с девятью белыми точками (11.12). Раскрытое меню — панель, продолжающая рамку. */
 .nav { --n: calc(var(--ui) * 16); position: fixed; z-index: 90; top: var(--dock); left: var(--dock); width: var(--nav-rest); }
 .nav { transition: width .45s var(--ease), transform .5s var(--ease), opacity .4s; }
 .nav.is-open { width: var(--nav-w); }
@@ -212,49 +215,48 @@ svg { shape-rendering: geometricPrecision; }
 /* врезка: от верхнего края экрана и от рамки слева, нижний правый угол скруглён */
 .nav__box { position: relative; overflow: hidden; color: #fff; background: var(--frame);
   margin: calc(-1 * var(--dock)) calc(-1 * var(--dock)) 0 calc(var(--gut) - var(--dock));
-  padding: var(--dock) var(--dock) var(--dock) calc(var(--dock) - var(--gut));
-  border-radius: 0 0 20px 0; transition: padding .45s var(--ease); }
-.nav.is-open .nav__box { padding-bottom: 0; }
+  padding: var(--dock) var(--nav-gap) var(--nav-gap) calc(var(--dock) - var(--gut));
+  border-radius: 0 0 var(--nav-r) 0; transition: padding .45s var(--ease), border-radius .45s var(--ease); }
+.nav.is-open .nav__box { padding-right: var(--dock); padding-bottom: 0; border-radius: 0 0 20px 0; }
 /* вогнутый угол снизу слева — врезка входит в рамку, как у листа */
-.nav::after { content: ''; position: absolute; left: calc(var(--gut) - var(--dock)); top: calc(100% - 1px); width: 14px; height: 14px; background: radial-gradient(circle at 100% 100%, transparent 12.65px, var(--frame) 13.85px); pointer-events: none; }
+.nav::after { content: ''; position: absolute; left: calc(var(--gut) - var(--dock) - 1px); top: calc(100% - 1px); width: 14px; height: 14px; background: radial-gradient(circle at 100% 100%, transparent 12.5px, var(--frame) 13.5px); pointer-events: none; }
 .nav__ink { display: none; }
 .nav__bar { display: flex; align-items: center; height: calc(2.5 * var(--n)); padding: 0 calc(0.375 * var(--n)); }
-/* плашка — кнопка «Меню». Изредка по ней пробегает импульс (класс .is-pulse из main.js):
-   знак вспыхивает → свет проходит по слову → точки загораются. В открытом меню точки повёрнуты. */
+/* кнопка меню — красный квадрат, девять белых точек плотной сеткой, без слова (11.12).
+   Изредка квадрат вспыхивает (класс .is-pulse из main.js). В открытом меню точки повёрнуты и складываются в крестик. */
 .nav { --nav-fg: #fff; }
 .nav__trigger { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: calc(0.5 * var(--n)); padding-right: calc(0.25 * var(--n)); color: var(--nav-fg); }
-.nav__ico { flex: none; width: calc(1.75 * var(--n)); height: calc(1.75 * var(--n)); border-radius: calc(0.4375 * var(--n)); display: grid; place-items: center; transition: background-color .25s; }
-.nav__trigger:hover .nav__ico, .nav.is-menu .nav__ico { background: rgba(255, 255, 255, .12); }
-.nav__label { flex: none; font-family: var(--f-mono); font-size: calc(0.6875 * var(--n)); font-weight: 700; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.nav__label > span { display: block; color: transparent; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(90deg, var(--nav-fg) 0 40%, var(--accent) 47% 53%, var(--nav-fg) 60% 100%); background-size: 300% 100%; background-position: 0 0; }
-.nav__dots { display: grid; grid-template-columns: repeat(3, 3px); gap: 3px; transition: transform .5s var(--ease); }
-.nav__dots i { width: 3px; height: 3px; border-radius: 50%; background: #fff; transition: transform .35s var(--ease), opacity .25s; }
+.nav__ico { flex: none; width: var(--nav-sq); height: var(--nav-sq); border-radius: calc(var(--ui) * 3); background: var(--accent); display: grid; place-items: center; transition: background-color .25s; }
+.nav__trigger:hover .nav__ico, .nav.is-menu .nav__ico { background: #d61d1e; }
+.nav__dots { display: grid; grid-template-columns: repeat(3, calc(var(--ui) * 2)); gap: calc(var(--ui) * 1); transition: transform .5s var(--ease); }
+.nav__dots i { width: calc(var(--ui) * 2); height: calc(var(--ui) * 2); border-radius: 50%; background: #fff; transition: transform .35s var(--ease), opacity .25s; }
 .nav.is-menu .nav__dots { transform: rotate(90deg); }
 .nav.is-menu .nav__dots i:nth-child(2n) { transform: scale(0); opacity: 0; }
 .nav__mark { width: round(calc(1.25 * var(--n)), 2px); height: round(calc(1.25 * var(--n)), 2px); flex: none; transition: transform .8s var(--ease); }
 .nav__trigger:hover .nav__mark { transform: rotate(-12deg); }
-/* импульс: 0–0,5 с знак, 0,2–0,55 с слово, 0,45–1,15 с луч по черте (холст, main.js), 1,15–1,65 с точки */
+/* импульс: 0–0,5 с знак (сейчас скрыт), 0,2–0,8 с квадрат: вокруг расходится красное кольцо */
 .nav.is-pulse .nav__mark { animation: nav-mark-pulse .5s ease-out; }
 @keyframes nav-mark-pulse { 40% { transform: scale(1.14); filter: drop-shadow(0 0 calc(0.375 * var(--n)) var(--accent)); } }
-.nav.is-pulse .nav__label > span { animation: nav-label-sweep .35s linear .2s; }
-@keyframes nav-label-sweep { from { background-position: 20% 0; } to { background-position: 80% 0; } }
-.nav.is-pulse .nav__dots i { animation: nav-dots-flash .5s ease-out 1.15s; }
-@keyframes nav-dots-flash { 25% { background: var(--accent); box-shadow: 0 0 calc(0.25 * var(--n)) var(--accent); } }
+.nav.is-pulse .nav__ico { animation: nav-ico-pulse .6s ease-out .2s; }
+@keyframes nav-ico-pulse { 35% { box-shadow: 0 0 0 calc(var(--ui) * 4) rgba(196, 23, 24, .3), 0 0 calc(var(--ui) * 12) rgba(196, 23, 24, .55); } }
 @media (prefers-reduced-motion: reduce) { .nav.is-pulse * { animation: none !important; } }
-/* ---------- плашка «две кнопки» (сайт): [◉] — на главную, [⋮⋮ МЕНЮ · страница] — меню ----------
-   Импульс: знак вспыхивает, следом свет проходит по слову и загораются точки. */
+/* ---------- плашка (сайт): [◉] — на главную (временно скрыт), [■ · страница] — меню ---------- */
 .nav--duo { --nav-btn: transparent; --nav-btn-hover: rgba(255, 255, 255, .1); }
-.nav--duo .nav__bar { gap: calc(0.25 * var(--n)); padding: calc(0.25 * var(--n)); }
+/* квадрат стоит в углу листа с полем --nav-gap со всех сторон: от края листа (--gut) до квадрата — тоже 8px */
+.nav--duo .nav__bar { gap: calc(0.25 * var(--n)); height: calc(var(--nav-gap) - var(--dock) + var(--gut) + var(--nav-sq)); padding: calc(var(--nav-gap) - var(--dock) + var(--gut)) 0 0 calc(var(--nav-gap) - var(--dock) + var(--gut)); }
 .nav__home, .nav--duo .nav__trigger { height: 100%; border-radius: calc(var(--ui) * 7); background: var(--nav-btn); transition: background-color .25s; }
-.nav__home:hover, .nav--duo .nav__trigger:hover, .nav--duo.is-menu .nav__trigger { background: var(--nav-btn-hover); }
-.nav__home:focus-visible, .nav--duo .nav__trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nav__home:hover { background: var(--nav-btn-hover); }
+.nav__home:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* фокус с клавиатуры — белая рамка вокруг квадрата: красная на красном не видна */
+.nav--duo .nav__trigger:focus-visible { outline: none; }
+.nav--duo .nav__trigger:focus-visible .nav__ico { outline: 2px solid #fff; outline-offset: 2px; }
 .nav__home { flex: none; width: calc(2 * var(--n)); display: grid; place-items: center; color: var(--nav-fg); }
+.nav__home { display: none; }   /* знак в меню временно убран (11.12, по просьбе заказчика); вернуть — удалить эту строку и поправить --nav-rest */
 .nav__home:hover .nav__mark { transform: rotate(-12deg); }
-.nav--duo .nav__trigger { gap: calc(0.25 * var(--n)); padding: 0 calc(0.75 * var(--n)) 0 calc(0.125 * var(--n)); }
-.nav--duo .nav__ico, .nav--duo .nav__trigger:hover .nav__ico, .nav--duo.is-menu .nav__ico { background: none; }
+.nav--duo .nav__trigger { gap: calc(0.5 * var(--n)); padding: 0; }
+.nav--duo.is-open .nav__trigger { padding-right: calc(0.75 * var(--n)); }
 .nav:not(.is-open) .nav__page { display: none; }
 .nav__page { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-text); font-size: calc(0.75 * var(--n)); font-weight: 500; letter-spacing: -0.01em; opacity: .55; }
-.nav--duo.is-pulse .nav__dots i { animation-delay: .4s; }   /* без черты точки загораются сразу за словом */
 /* оранжевая плашка «Ответим за 30 минут» выезжает вправо, с перемычкой от кнопки */
 
 .nav__drop { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
@@ -294,8 +296,9 @@ svg { shape-rendering: geometricPrecision; }
 .nav__social svg { width: calc(1.0625 * var(--n)); height: calc(1.0625 * var(--n)); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .nav__social svg .fill { fill: currentColor; stroke: none; }
 /* разделитель — точка в кольце, как метка секций */
-.nav__sep { display: grid; place-items: center; width: round(calc(0.6875 * var(--n)), 1px); height: round(calc(0.6875 * var(--n)), 1px); margin: calc(0.875 * var(--n)) auto; border: round(calc(0.09375 * var(--n)), 1px) solid rgba(255, 255, 255, .3); border-radius: 50%; }
-.nav__sep b { width: round(calc(0.1875 * var(--n)), 1px); height: round(calc(0.1875 * var(--n)), 1px); border-radius: 50%; background: var(--accent); }
+/* знак компании между соцсетями и телефонами (11.12, вместо кружка с точкой) */
+.nav__sep { display: block; width: round(calc(1.5 * var(--n)), 2px); height: round(calc(1.5 * var(--n)), 2px); margin: calc(0.75 * var(--n)) auto; }
+.nav__sep svg { display: block; width: 100%; height: 100%; }
 .nav__contacts { display: grid; gap: calc(0.25 * var(--n)); }
 .nav__contacts a { font-family: var(--f-mono); font-size: calc(0.75 * var(--n)); font-weight: 500; letter-spacing: -0.02em; text-transform: uppercase; color: rgba(255, 255, 255, .42); transition: color .2s; }
 .nav__contacts a:hover { color: #fff; }
@@ -382,10 +385,12 @@ svg { shape-rendering: geometricPrecision; }
   border-radius: var(--r-sheet);
   z-index: 1;
 }
-/* врезка под плашку меню в верхнем левом углу: тёмная рамка «входит» в лист, как врезка соцсетей слева */
-.hero__cap { position: absolute; left: 0; top: 0; z-index: 4; width: calc(var(--nav-rest) + 2 * var(--dock) - var(--gut)); transition: width .45s var(--ease); height: calc(var(--nav-h) + 2 * var(--dock) - var(--gut)); background: var(--frame); border-radius: 0 0 20px 0; pointer-events: none; }
-html:has(.nav.is-open) .hero__cap { width: calc(var(--nav-w) + 2 * var(--dock) - var(--gut)); }
-.hero__cap::before, .hero__cap::after { content: ''; position: absolute; width: 14px; height: 14px; background: radial-gradient(circle at 100% 100%, transparent 12.65px, var(--frame) 13.85px); }
+/* врезка под плашку меню в верхнем левом углу: тёмная рамка «входит» в лист, как врезка соцсетей слева.
+   Заходит на 1 px за кромку листа: при масштабе 125 % край белого листа иначе просвечивает полоской. */
+.hero__cap { position: absolute; left: -1px; top: -1px; z-index: 4; width: calc(var(--nav-rest) + 2 * var(--dock) - var(--gut) + 1px); transition: width .45s var(--ease); height: calc(var(--nav-h) + 2 * var(--dock) - var(--gut) + 1px); background: var(--frame); border-radius: 0 0 var(--nav-r) 0; pointer-events: none; }
+html:has(.nav.is-open) .hero__cap { width: calc(var(--nav-w) + 2 * var(--dock) - var(--gut) + 1px); }
+/* «ушки» выреза: заходят на 1 px и в вырез, и за кромку листа — дуга радиусом 13 px касается обеих кромок без ступеньки */
+.hero__cap::before, .hero__cap::after { content: ''; position: absolute; width: 14px; height: 14px; background: radial-gradient(circle at 100% 100%, transparent 12.5px, var(--frame) 13.5px); }
 .hero__cap::before { left: calc(100% - 1px); top: 0; }
 .hero__cap::after { left: 0; top: calc(100% - 1px); }
 
@@ -466,9 +471,9 @@ html:has(.nav.is-open) .hero__cap { width: calc(var(--nav-w) + 2 * var(--dock) -
 @keyframes marquee { to { transform: translateX(-50%); } }
 
 /* «кармашек» с людьми — врезка тёмной рамки в правый нижний угол листа, зеркально врезке меню слева вверху */
-.hero__notch { position: absolute; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 1.375rem; padding: var(--dock) calc(var(--dock) - var(--gut)) calc(var(--dock) - var(--gut)) var(--dock); background: var(--frame); border-radius: 20px 0 0 0; color: #fff; }
-.hero__notch::before, .hero__notch::after { content: ''; position: absolute; width: 14px; height: 14px; background: radial-gradient(circle at 0 0, transparent 12.65px, var(--frame) 13.85px); pointer-events: none; }
-.hero__notch::before { right: 0; bottom: calc(100% - 1px); }
+.hero__notch { position: absolute; right: -1px; bottom: -1px; z-index: 4; display: flex; align-items: center; gap: 1.375rem; padding: var(--dock) calc(var(--dock) - var(--gut) + 1px) calc(var(--dock) - var(--gut) + 1px) var(--dock); background: var(--frame); border-radius: 20px 0 0 0; color: #fff; }
+.hero__notch::before, .hero__notch::after { content: ''; position: absolute; width: 14px; height: 14px; background: radial-gradient(circle at 0 0, transparent 12.5px, var(--frame) 13.5px); pointer-events: none; }
+.hero__notch::before { right: 0; bottom: calc(100% - 1px); }   /* вырез заходит на 1 px за кромку листа, как у меню: дуга касается обеих кромок */
 .hero__notch::after { right: calc(100% - 1px); bottom: 0; }
 /* люди, которые возвращаются: линейные портреты (Notionists, CC0) в светлых плитках внахлёст — как у Syntiq */
 /* кармашек первого экрана: кнопка «Калькулятор вахты» — открывает окно калькулятора (js/calc-modal.js) */

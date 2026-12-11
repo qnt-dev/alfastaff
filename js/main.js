@@ -150,7 +150,7 @@
     navIntentT = setTimeout(function () { navHoverT = performance.now(); navSet('menu', true); }, 140);
   });
   navGrid.addEventListener('pointerleave', function () { clearTimeout(navIntentT); });
-  // импульс: знак вспыхивает, свет проходит по слову «Меню», загораются точки (CSS .is-pulse). Дважды после загрузки,
+  // импульс: вокруг красного квадрата меню расходится кольцо (CSS .is-pulse). Дважды после загрузки,
   // потом раз в 11 с, только когда меню закрыто и страница на виду
   var navPulseT = 0, navPulseOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function navPulse() {
