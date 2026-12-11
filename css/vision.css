@@ -101,34 +101,39 @@ html[data-fonts] .faq summary .mono:nth-child(2) { font-family: var(--f-display)
 html[data-fonts] .sr__facts li, html[data-fonts] .sr__cap { font-family: var(--f-text); font-size: 0.8125rem; font-weight: 500; line-height: 1.45; letter-spacing: -0.01em; text-transform: none; }
 html[data-fonts] .sr__facts li::before { background: var(--accent); opacity: 1; top: .5em; }
 
-/* ---------- маршрут по странице: справа линия из точек, остановки — разделы (js/vision.js route) ---------- */
+/* ---------- маршрут по странице: врезка в рамке справа (js/vision.js route) ---------- */
 .vrail { display: none; }
 @media (min-width: 1100px) {
-  /* без подложки: серые точки видны и на белом листе, и на тёмном фоне */
-  .vrail { display: block; position: fixed; z-index: 49; right: 1.25rem; top: 50%; transform: translateY(-50%); padding: 0.75rem 0.5rem; }
-  .vrail ol { position: relative; margin: 0; padding: 0; list-style: none; display: grid; gap: 1.375rem; }
-  .vrail ol::before { content: ''; position: absolute; left: 50%; top: 0.375rem; bottom: 0.8125rem; width: 2px; margin-left: -1px;
-    background: radial-gradient(circle, rgba(140, 140, 140, .75) 0 1px, transparent 1.4px) 0 0 / 2px 6px repeat-y; }
-  .vrail__fill { position: absolute; z-index: 1; left: 50%; top: calc(0.75rem + 0.375rem); width: 2px; margin-left: -1px; height: calc((100% - 1.5rem - 0.75rem) * var(--p, 0));
-    background: radial-gradient(circle, var(--accent) 0 1px, transparent 1.4px) 0 0 / 2px 6px repeat-y; transition: height .25s linear; }
-  .vrail__stop { position: relative; z-index: 2; display: block; width: 0.75rem; height: 0.75rem; }
-  .vrail__dot { position: absolute; left: 50%; top: 50%; width: 0.5rem; height: 0.5rem; border-radius: 50%; transform: translate(-50%, -50%);
-    background: #8c8c8c; transition: background-color .3s, width .3s var(--ease), height .3s var(--ease); }
-  .vrail__stop:hover .vrail__dot { background: var(--accent); }
-  .vrail__stop.is-past .vrail__dot { background: var(--accent); }
-  .vrail__stop.is-cur .vrail__dot { width: 0.75rem; height: 0.75rem; background: var(--accent); box-shadow: 0 0 0.75rem rgba(196, 23, 24, .8); }
-  .vrail__stop--goal .vrail__dot { width: 0.75rem; height: 0.75rem; background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
-  .vrail__stop--goal.is-cur .vrail__dot { background: var(--accent); }
-  .vrail__label { position: absolute; right: calc(100% + 1.125rem); top: 50%; display: inline-flex; align-items: baseline; gap: 0.5rem; padding: 0.4375rem 0.6875rem;
-    border-radius: 0.5rem; background: var(--frame); box-shadow: 0 0 0 1px rgba(255, 255, 255, .1); color: #fff; white-space: nowrap;
-    font-family: var(--f-display); font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1;
-    opacity: 0; transform: translate(0.375rem, -50%); pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
-  .vrail__label b { font-family: var(--f-mono); font-size: 0.6875rem; font-weight: 700; color: var(--accent); letter-spacing: -0.03em; }
-  .vrail__stop--goal .vrail__label { background: var(--accent); box-shadow: none; }
-  .vrail__stop--goal .vrail__label b { color: rgba(255, 255, 255, .7); }
-  .vrail:hover .vrail__label, .vrail.is-flash .is-cur .vrail__label, .vrail__stop:focus-visible .vrail__label { opacity: 1; transform: translate(0, -50%); }
-  .vrail:hover .vrail__stop:not(:hover):not(.is-cur) .vrail__label { opacity: .72; }
-  /* маршрут заменяет плавающие «Оставить заявку» и «Наверх»: на компьютере остаётся только чат */
+  /* та же врезка, что у соцсетей слева на первом экране (.hero__social), зеркально; размеры в px — как у рамки */
+  .vrail { display: block; position: fixed; z-index: 49; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; padding: 16px 0 14px;
+    background: var(--frame); border-radius: 20px 0 0 20px; }
+  .vrail::before, .vrail::after { content: ''; position: absolute; right: 3px; width: 14px; height: 14px; pointer-events: none; }
+  .vrail::before { bottom: calc(100% - 1px); background: radial-gradient(circle at 0 0, transparent 12.65px, var(--frame) 13.85px); }
+  .vrail::after { top: calc(100% - 1px); background: radial-gradient(circle at 0 100%, transparent 12.65px, var(--frame) 13.85px); }
+  .vrail__now { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-left: 4px; color: #fff; font-family: var(--f-mono); }
+  .vrail__num { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+  .vrail__of { margin-top: -8px; font-size: 9px; line-height: 1; letter-spacing: -0.03em; color: rgba(255, 255, 255, .35); }
+  /* название — вертикально, снизу вверх; высота постоянная (--name-h — самое длинное название, js), чтобы врезка не прыгала */
+  .vrail__name { height: var(--name-h, 140px); max-height: 220px; overflow: hidden; text-overflow: ellipsis; writing-mode: vertical-rl; transform: rotate(180deg); text-align: end; white-space: nowrap;
+    font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, .62); transition: height .45s var(--ease); }
+  .vrail.is-top .vrail__name { height: 0; }   /* первый экран — только номер */
+  .vrail__bar { position: relative; width: 2px; height: 40px; border-radius: 1px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+  .vrail__bar::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--p, 0) * 100%); background: var(--accent); }
+  .vrail__goal { width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--accent); transition: background-color .3s; }
+  .vrail__goal:hover, .vrail__goal.is-cur { background: var(--accent); }
+  /* оглавление: наведение, фокус с клавиатуры или касание (.is-open) */
+  .vrail ol { position: absolute; right: calc(100% + 10px); top: 50%; margin: 0; padding: 8px; list-style: none; display: grid; gap: 2px;
+    border-radius: 16px; background: var(--frame); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 40px rgba(0, 0, 0, .35);
+    opacity: 0; pointer-events: none; transform: translate(8px, -50%); transition: opacity .25s, transform .35s var(--ease); }
+  .vrail ol::after { content: ''; position: absolute; left: 100%; top: 0; bottom: 0; width: 12px; }   /* мостик: курсор доходит до оглавления, не закрыв его */
+  .vrail:hover ol, .vrail:has(:focus-visible) ol, .vrail.is-open ol { opacity: 1; pointer-events: auto; transform: translate(0, -50%); }
+  .vrail__stop { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: 9px; white-space: nowrap; color: rgba(255, 255, 255, .72);
+    font-family: var(--f-display); font-size: 13px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; transition: background-color .2s, color .2s; }
+  .vrail__stop b { flex: none; min-width: 17px; font-family: var(--f-mono); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); letter-spacing: -0.03em; }   /* «метки» здесь — Montserrat: без ширины номера названия встают вразнобой */
+  .vrail__stop:hover, .vrail__stop:focus-visible { background: var(--frame-2); color: #fff; }
+  .vrail__stop.is-cur { background: var(--frame-3); color: #fff; }
+  .vrail__stop--goal { color: #fff; }
+  /* врезка заменяет плавающие «Оставить заявку» и «Наверх»: на компьютере остаётся только чат */
   .has-vrail .dock { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .vrail__fill, .vrail__dot, .vrail__label { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vrail__name, .vrail ol { transition: none; } }
