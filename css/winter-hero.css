@@ -1,4 +1,27 @@
-/* Сохраняем исходную сетку и размеры белого листа. */
+/* На высоком мониторе отделяем высоту первого экрана от высоты окна. */
+@media (min-width: 901px) {
+  .hero { min-height: 40rem; max-height: max(52rem, 80vw); }
+  .hero__sheet { --fs-mono: max(.68rem, calc(12px + (1rem - 16px) * .3)); }
+}
+@media (min-width: 1500px) and (min-aspect-ratio: 16/9) {
+  .hero__content {
+    --copy-size: clamp(1rem, .9vw, min(1.24rem, 2.15svh));
+    --fs-mono: max(.68 * var(--copy-size), 12px);
+  }
+  .hero__content .hero__title { font-size: min(4.7vw, 4.875 * var(--copy-size)); }
+  .hero__content .hero__lead { font-size: var(--copy-size); }
+  .hero__content :is(.hero__lead, .hero__actions, .trust, .ticker) {
+    max-width: calc(35 * var(--copy-size));
+  }
+  .hero__actions .btn--xl { --h: calc(3.375 * var(--copy-size)); }
+}
+
+@media (min-width: 901px) and (max-height: 740px) {
+  .hero__content { padding-top: clamp(0px, 70svh - 28rem, 4.375rem); }
+  .hero .trust { margin-top: clamp(2rem, 16svh - 5rem, 3rem); }
+}
+
+/* Пара кнопок на главной. */
 .hero .hero__actions { gap: .875rem; }
 .hero .hero__calc {
   display: inline-flex;
@@ -126,7 +149,11 @@
   .hero .hero__calc:hover .hero__calc-ico { transform: none; }
 }
 
-.hero-santa .hero-santa__fig { transition: none; transform: none; }
+.hero-santa .hero-santa__fig {
+  transition: none;
+  transform: none;
+  mask-image: linear-gradient(to right, #000 75%, transparent);
+}
 /* Перехватываем нажатие только в пределах силуэта, сохраняя управление сферой. */
 .hero-santa__trigger {
   position: absolute;
@@ -154,4 +181,5 @@
   height: 100%;
   mask-image: linear-gradient(black 62%, transparent 98%);
 }
-.hero-santa.is-assembling img, .hero-santa.is-assembling .hero-santa__logo { opacity: 0; }
+.hero-santa.is-assembling img { opacity: 0; }
+.hero-santa__logo { z-index: 1; }

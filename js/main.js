@@ -497,15 +497,11 @@
     var widest = function () { return Math.max(line1.scrollWidth, line2.scrollWidth); };
     while (widest() > avail && size > 30 && guard++ < 60) { size -= 1; title.style.fontSize = size + 'px'; box.style.setProperty('--title-fs', size + 'px'); }
   }
-  // линия под «АЛЬФА-СТАФФ» — CSS, симметрично; здесь только подгонка кегля
-  function heroRule() { fitTitle(); }
   if (AS.TextFill) $$('.hero__fill').forEach(function (c) { safely('заливка заголовка', function () { AS.TextFill(c); }); });
   (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
-    heroRule();
     if (hero) requestAnimationFrame(function () { hero.classList.add('is-ready'); });
     $$('.hero .reveal').forEach(function (el, i) { setTimeout(function () { el.classList.add('is-in'); }, 500 + i * 120); });
   });
-  window.addEventListener('resize', heroRule);
 
   // сферы
   var heroSphereApi = null, heroClip = null;
@@ -620,11 +616,12 @@
     }
     function done() { if (heroSphereApi && heroSphereApi.updateClip) heroSphereApi.updateClip(); }
     reset();
+    // После изменения ширины считаем заголовок без старых отступов листа.
+    fitTitle();
     if (isMobile()) { done(); return; }
 
     var k = remK();                                   // масштаб сайта: 1 до 1600×1000
     var GAP = parseFloat(getComputedStyle(hero).columnGap) || 10 * k;
-    var AIR = 60 * k;                                 // воздух между текстом и вырезом
     // правый край текста — с запасом: подзаголовок и бегущая строка растут до max-width, когда лист шире
     var textRight = Math.max.apply(null, $$('.hero__line-text, .hero__rule, .hero__lead, .hero__actions > *, .trust, .ticker').map(function (e) {
       if (e.classList.contains('hero__rule')) { var t = $('.hero__title .hero__line').getBoundingClientRect(); return t.right + (e.offsetWidth - t.width) / 2; }
@@ -638,9 +635,14 @@
     var blockLeft = Math.min(textLeft, tl.left - (ruleEl.offsetWidth - tl.width) / 2);
     var blockW = textRight - blockLeft, G0 = (window.innerWidth < 1400 ? 56 : 64) * k; // G0 — минимальный воздух слева и справа от блока
     var needLeft = S.left + blockW + 2 * G0;               // левый край выреза не ближе этой линии
-    var K = 0.45, R = S.height * 0.28, sheetRight;
+    // На широком экране сохраняем разделение листа и сцены как на 16:9.
+    // Диаметр растёт вместе с шириной, пока сверху остаётся место для шапки.
+    var K = 0.45, sheetRight;
+    var sheetLimit = S.left + (right - S.left) * .65;
+    var R = Math.min(S.height * .315, Math.max(S.height * .28, H.width * .155));
     for (;;) {
-      sheetRight = Math.max(needLeft + (1 - K) * R + GAP, right - 220 * k - (1 + K) * R);
+      var preferred = Math.min(sheetLimit, right - 220 * k - (1 + K) * R);
+      sheetRight = Math.max(needLeft + (1 - K) * R + GAP, preferred);
       if (right - (sheetRight + (1 + K) * R) >= 110 * k) break;
       if (R < 190 * k) { done(); return; }
       R -= 5 * k;

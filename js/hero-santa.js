@@ -32,7 +32,7 @@
     mark = logo.firstChild;
     place();
     var n = 0, t = setInterval(function () { place(); if (++n > 20) clearInterval(t); }, 250);   // сфера встаёт на место после загрузки
-    (img.decode ? img.decode() : Promise.resolve()).catch(function () {}).then(function () { setupTiles(img); });
+    (img.decode ? img.decode() : Promise.resolve()).catch(function () {}).then(function () { setupTiles(img, logo); });
     window.addEventListener('resize', place);
     new IntersectionObserver(function (es) { live = es[0].isIntersecting; prev = null; }).observe(box);
     requestAnimationFrame(spin);
@@ -40,7 +40,7 @@
 
   // Собираем силуэт из цветных квадратов. После последнего кадра остаётся исходная картинка.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function setupTiles(img) {
+  function setupTiles(img, logo) {
     box.classList.add('is-in');
     if (!img.naturalWidth) return;
     const canvas = document.createElement('canvas');
@@ -48,6 +48,23 @@
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    // Цвета мозаики берём с изображения вместе со знаком в текущем повороте.
+    const symbol = document.getElementById('mark-sm');
+    if (!symbol) return;
+    const badge = new Image();
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="' +
+      symbol.getAttribute('viewBox') + '">' + symbol.innerHTML + '</svg>';
+    badge.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    function sampleSanta(scale) {
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0, W, H);
+      ctx.translate(POM.x, POM.y);
+      ctx.rotate(deg * Math.PI / 180);
+      ctx.drawImage(badge, -POM.r, -POM.r, POM.r * 2, POM.r * 2);
+      ctx.restore();
+    }
 
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -60,11 +77,12 @@
       cancelAnimationFrame(frame);
       frame = null;
       canvas.remove();
+      logo.style.clipPath = '';
       box.classList.remove('is-assembling');
     }
 
     function reveal(event) {
-      if (frame !== null || mob.matches || reduced.matches || document.hidden || !live) return;
+      if (!badge.naturalWidth || frame !== null || mob.matches || reduced.matches || document.hidden || !live) return;
 
       // Волна расходится от места нажатия. При запуске с клавиатуры — от очков.
       const bounds = fig.getBoundingClientRect();
@@ -74,7 +92,7 @@
       const size = 20, cols = Math.ceil(W / size), rows = Math.ceil(H / size);
       canvas.width = cols;
       canvas.height = rows;
-      ctx.drawImage(img, 0, 0, W / size, H / size);
+      sampleSanta(1 / size);
       let pixels;
       try {
         pixels = ctx.getImageData(0, 0, cols, rows).data;
@@ -102,12 +120,19 @@
       fig.insertBefore(canvas, trigger);
       box.classList.add('is-assembling');
       const start = performance.now();
+      const left = POM.x - POM.r, top = POM.y - POM.r;
+      const scale = bounds.width / W;
+      const edge = (POM.r * 2 + size) * scale, pad = size * scale;
+      const outline = 'M-' + pad + ' -' + pad + 'H' + edge + 'V' + edge + 'H-' + pad + 'Z';
 
       function paint(now) {
         const time = now - start;
         if (reduced.matches || document.hidden || !live || mob.matches) return finish();
         ctx.clearRect(0, 0, W, H);
         ctx.drawImage(img, 0, 0, W, H);
+        // Сам SVG остаётся на месте со светом, тенью и вращением.
+        // Вырезаем в нём только те клетки, по которым сейчас идёт волна.
+        let holes = '';
         let done = true;
         for (const tile of tiles) {
           const {x, y, alpha, tone, spark, flash} = tile;
@@ -115,6 +140,11 @@
           if (t >= 460) continue;
           done = false;
           if (t >= 0) {
+            if (Math.abs(x + size / 2 - POM.x) < POM.r + size / 2 &&
+                Math.abs(y + size / 2 - POM.y) < POM.r + size / 2) {
+              holes += 'M' + (x - left) * scale + ' ' + (y - top) * scale +
+                'h' + size * scale + 'v' + size * scale + 'h-' + size * scale + 'Z';
+            }
             ctx.clearRect(x, y, size, size);
             const glow = t < 90 || (t > 175 + flash && t < 245 + flash);
             ctx.globalAlpha = alpha * (glow ? 0.88 : 0.75 + t / 1840);
@@ -124,6 +154,7 @@
             ctx.globalAlpha = 1;
           }
         }
+        logo.style.clipPath = holes ? 'path(evenodd, "' + outline + holes + '")' : '';
         if (done) return finish();
         frame = requestAnimationFrame(paint);
       }
@@ -131,6 +162,9 @@
     }
 
     trigger.addEventListener('click', reveal);
+    window.addEventListener('resize', () => {
+      if (frame !== null) finish();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) finish();
     });
