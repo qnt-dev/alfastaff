@@ -32,10 +32,110 @@
     mark = logo.firstChild;
     place();
     var n = 0, t = setInterval(function () { place(); if (++n > 20) clearInterval(t); }, 250);   // сфера встаёт на место после загрузки
-    (img.decode ? img.decode() : Promise.resolve()).catch(function () {}).then(function () { setTimeout(function () { box.classList.add('is-in'); }, 600); });
+    (img.decode ? img.decode() : Promise.resolve()).catch(function () {}).then(function () { setupTiles(img); });
     window.addEventListener('resize', place);
     new IntersectionObserver(function (es) { live = es[0].isIntersecting; prev = null; }).observe(box);
     requestAnimationFrame(spin);
+  }
+
+  // Собираем силуэт из цветных квадратов. После последнего кадра остаётся исходная картинка.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const mode = new URLSearchParams(location.search).get('santa');
+
+  function setupTiles(img) {
+    const card = sphere.querySelector('.sphere-card');
+    const each = mode === 'each';
+    if (!card || mode === 'still' || reduced.matches || !img.naturalWidth) {
+      box.classList.add('is-in');
+      return;
+    }
+
+    let frame, timeout, shown = false;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hero-santa__tiles';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      box.classList.add('is-in');
+      return;
+    }
+
+    function finish() {
+      cancelAnimationFrame(frame);
+      canvas.remove();
+      box.classList.remove('is-assembling');
+      box.classList.add('is-in');
+    }
+
+    function reveal() {
+      if (!each && shown) return;
+      clearTimeout(timeout);
+      if (!each) observer.disconnect();
+      cancelAnimationFrame(frame);
+      const repeat = shown;
+      shown = true;
+      if (mob.matches || reduced.matches || document.hidden || !live) return finish();
+
+      const size = 20, cols = Math.ceil(W / size), rows = Math.ceil(H / size);
+      canvas.width = cols;
+      canvas.height = rows;
+      ctx.drawImage(img, 0, 0, W / size, H / size);
+      let pixels;
+      try {
+        pixels = ctx.getImageData(0, 0, cols, rows).data;
+      } catch {
+        // При открытии HTML с диска чтение пикселей может быть недоступно.
+        finish();
+        return;
+      }
+      const tiles = [];
+      const palette = ['#b11621', '#ed3532', '#82101c', '#fff5e3', '#b4d7e7'];
+      for (let i = 0; i < cols * rows; i++) {
+        const a = pixels[4*i+3];
+        if (a < 18) continue;
+        const x = i % cols, y = Math.floor(i / cols);
+        tiles.push({
+          x: x * size, y: y * size, alpha: a / 255,
+          tone: 'rgb(' + pixels.slice(4*i, 4*i+3).join(',') + ')',
+          spark: palette[Math.floor(Math.random() * palette.length)],
+          start: 460 * (1 - y / rows) + 145 * x / cols + Math.random() * 260,
+          flash: Math.random() * 125
+        });
+      }
+      canvas.width = W;
+      canvas.height = H;
+      fig.appendChild(canvas);
+      box.classList.add('is-in', 'is-assembling');
+      const start = performance.now();
+
+      function paint(now) {
+        const time = now - start;
+        if (time >= 1340 || reduced.matches || document.hidden || !live || mob.matches) return finish();
+        ctx.clearRect(0, 0, W, H);
+        for (const tile of tiles) {
+          const {x, y, alpha, tone, spark, flash} = tile;
+          const t = time - tile.start;
+          if (t >= 460 || (repeat && t < 0)) {
+            ctx.drawImage(img, x, y, size, size, x, y, size, size);
+          } else if (t >= 0) {
+            const glow = t < 90 || (t > 175 + flash && t < 245 + flash);
+            ctx.globalAlpha = alpha * (glow ? 0.88 : 0.75 + t / 1840);
+            ctx.fillStyle = glow ? spark : tone;
+            const gap = t < 180 ? 2 : 1;
+            ctx.fillRect(x + gap, y + gap, size - 2*gap, size - 2*gap);
+            ctx.globalAlpha = 1;
+          }
+        }
+        frame = requestAnimationFrame(paint);
+      }
+      paint(start);
+    }
+
+    const observer = new MutationObserver(() => {
+      if (card.getAttribute('aria-hidden') === 'false') reveal();
+    });
+    observer.observe(card, { attributes: true, attributeFilter: ['aria-hidden'] });
+    if (card.getAttribute('aria-hidden') === 'false') reveal();
+    else timeout = setTimeout(reveal, 4500); // курсор над сферой может задержать показ карточки
   }
 
   function place() {
@@ -44,6 +144,9 @@
     var R = sp.width / 2, cx = sp.left + R - st.left, cy = sp.top + R - st.top;
     var bw = document.documentElement.clientWidth - st.left;
     var ex = cx + (Math.cos(ang) * K.dist + K.dx) * R, ey = cy - (Math.sin(ang) * K.dist + K.dy) * R;
+    // На узком ноутбуке справа от сферы нет полей. Поднимаем Санту за её верхний край.
+    var minScale = Math.min(.61 * sp.width / H, Math.max(0, (sp.top - hero.top - 10) / 400));
+    ex = Math.min(ex, bw - 8 - minScale * HAT_R);
     var s = Math.min(K.h * sp.width / H, (bw - 8 - ex) / HAT_R);   // помпон не уходит за край экрана
     box.style.width = bw + 'px';
     box.style.height = (hero.bottom - st.top) + 'px';
@@ -57,7 +160,7 @@
   function spin() {
     requestAnimationFrame(spin);
     var sph = window.AS && window.AS.heroSphere, g = sph && sph.globe;
-    if (!g || !window.THREE || !live || document.hidden || mob.matches) { prev = null; return; }
+    if (reduced.matches || !g || !window.THREE || !live || document.hidden || mob.matches) { prev = null; return; }
     var q = g.quaternion;
     if (prev) {
       var d = q.clone().multiply(prev.invert());          // сфера вращается premultiply → поворот в мировых осях
