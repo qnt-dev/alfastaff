@@ -88,7 +88,8 @@
 .telegram-link > svg { width: 19px; height: 19px; margin: -1.5px; }
 .telegram-panel {
   position: absolute;
-  left: calc(100% + 13px);
+  --bridge: 29px;
+  left: calc(100% + var(--bridge));
   --lift: 64px;
   top: calc(50% - var(--lift));
   display: grid;
@@ -104,15 +105,14 @@
   transform: translate(-12px,-50%);
   transition: transform .32s var(--ease), opacity .18s ease, visibility 0s .32s;
 }
+/* Прозрачный переход через зазор от значка к коду. */
 .telegram-panel::before {
   content: '';
   position: absolute;
-  width: 24px;
-  height: 48px;
-  top: calc(50% - 24px + var(--lift));
-  left: -13px;
-  background: var(--frame);
-  border-radius: 0 16px 16px 0;
+  width: var(--bridge);
+  height: 36px;
+  top: calc(50% - 18px + var(--lift));
+  right: 100%;
 }
 .telegram-link.is-open .telegram-panel {
   opacity: 1;
