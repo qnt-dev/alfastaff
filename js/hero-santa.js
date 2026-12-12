@@ -20,10 +20,10 @@
 
   function build() {
     built = true;
-    box = document.createElement('div'); box.className = 'hero-santa'; box.setAttribute('aria-hidden', 'true');
+    box = document.createElement('div'); box.className = 'hero-santa';
     fig = document.createElement('div'); fig.className = 'hero-santa__fig';
     var img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = 'assets/img/hero-santa.webp';
-    var logo = document.createElement('span'); logo.className = 'hero-santa__logo';
+    var logo = document.createElement('span'); logo.className = 'hero-santa__logo'; logo.setAttribute('aria-hidden', 'true');
     logo.style.left = (POM.x - POM.r) / W * 100 + '%';
     logo.style.top = (POM.y - POM.r) / H * 100 + '%';
     logo.style.width = 2 * POM.r / W * 100 + '%';
@@ -40,41 +40,37 @@
 
   // Собираем силуэт из цветных квадратов. После последнего кадра остаётся исходная картинка.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const mode = new URLSearchParams(location.search).get('santa');
-
   function setupTiles(img) {
-    const card = sphere.querySelector('.sphere-card');
-    const each = mode === 'each';
-    if (!card || mode === 'still' || reduced.matches || !img.naturalWidth) {
-      box.classList.add('is-in');
-      return;
-    }
-
-    let frame, timeout, shown = false;
+    box.classList.add('is-in');
+    if (!img.naturalWidth) return;
     const canvas = document.createElement('canvas');
     canvas.className = 'hero-santa__tiles';
+    canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      box.classList.add('is-in');
-      return;
-    }
+    if (!ctx) return;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'hero-santa__trigger';
+    trigger.setAttribute('aria-label', 'Запустить пиксельную анимацию Санты');
+    fig.appendChild(trigger);
+    let frame = null;
 
     function finish() {
       cancelAnimationFrame(frame);
+      frame = null;
       canvas.remove();
       box.classList.remove('is-assembling');
-      box.classList.add('is-in');
     }
 
-    function reveal() {
-      if (!each && shown) return;
-      clearTimeout(timeout);
-      if (!each) observer.disconnect();
-      cancelAnimationFrame(frame);
-      const repeat = shown;
-      shown = true;
-      if (mob.matches || reduced.matches || document.hidden || !live) return finish();
+    function reveal(event) {
+      if (frame !== null || mob.matches || reduced.matches || document.hidden || !live) return;
 
+      // Волна расходится от места нажатия. При запуске с клавиатуры — от очков.
+      const bounds = fig.getBoundingClientRect();
+      const cx = event.detail ? (event.clientX - bounds.left) * W / bounds.width : EYE.x;
+      const cy = event.detail ? (event.clientY - bounds.top) * H / bounds.height : EYE.y;
+      const radius = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
       const size = 20, cols = Math.ceil(W / size), rows = Math.ceil(H / size);
       canvas.width = cols;
       canvas.height = rows;
@@ -84,7 +80,7 @@
         pixels = ctx.getImageData(0, 0, cols, rows).data;
       } catch {
         // При открытии HTML с диска чтение пикселей может быть недоступно.
-        finish();
+        trigger.disabled = true;
         return;
       }
       const tiles = [];
@@ -97,26 +93,29 @@
           x: x * size, y: y * size, alpha: a / 255,
           tone: 'rgb(' + pixels.slice(4*i, 4*i+3).join(',') + ')',
           spark: palette[Math.floor(Math.random() * palette.length)],
-          start: 460 * (1 - y / rows) + 145 * x / cols + Math.random() * 260,
+          start: 640 * Math.hypot(x * size - cx, y * size - cy) / radius + Math.random() * 165,
           flash: Math.random() * 125
         });
       }
       canvas.width = W;
       canvas.height = H;
-      fig.appendChild(canvas);
-      box.classList.add('is-in', 'is-assembling');
+      fig.insertBefore(canvas, trigger);
+      box.classList.add('is-assembling');
       const start = performance.now();
 
       function paint(now) {
         const time = now - start;
-        if (time >= 1340 || reduced.matches || document.hidden || !live || mob.matches) return finish();
+        if (reduced.matches || document.hidden || !live || mob.matches) return finish();
         ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(img, 0, 0, W, H);
+        let done = true;
         for (const tile of tiles) {
           const {x, y, alpha, tone, spark, flash} = tile;
           const t = time - tile.start;
-          if (t >= 460 || (repeat && t < 0)) {
-            ctx.drawImage(img, x, y, size, size, x, y, size, size);
-          } else if (t >= 0) {
+          if (t >= 460) continue;
+          done = false;
+          if (t >= 0) {
+            ctx.clearRect(x, y, size, size);
             const glow = t < 90 || (t > 175 + flash && t < 245 + flash);
             ctx.globalAlpha = alpha * (glow ? 0.88 : 0.75 + t / 1840);
             ctx.fillStyle = glow ? spark : tone;
@@ -125,17 +124,16 @@
             ctx.globalAlpha = 1;
           }
         }
+        if (done) return finish();
         frame = requestAnimationFrame(paint);
       }
       paint(start);
     }
 
-    const observer = new MutationObserver(() => {
-      if (card.getAttribute('aria-hidden') === 'false') reveal();
+    trigger.addEventListener('click', reveal);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) finish();
     });
-    observer.observe(card, { attributes: true, attributeFilter: ['aria-hidden'] });
-    if (card.getAttribute('aria-hidden') === 'false') reveal();
-    else timeout = setTimeout(reveal, 4500); // курсор над сферой может задержать показ карточки
   }
 
   function place() {

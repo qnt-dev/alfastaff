@@ -7,7 +7,7 @@
   color: var(--ink);
   background: var(--sheet);
   box-shadow: inset 0 0 0 1px #17171736;
-  transition: box-shadow .25s, background-color .25s;
+  transition: box-shadow .3s, background-color .3s, color .3s;
 }
 .hero .hero__calc-ico {
   display: grid;
@@ -17,9 +17,17 @@
   height: 1.875rem;
   border-radius: 50%;
   background: var(--accent);
+  transition: transform .5s var(--ease);
 }
 .hero .hero__calc-ico svg { width: 1rem; height: 1rem; }
-.hero .hero__calc:hover { background-color: #fff8f8; box-shadow: inset 0 0 0 1px #c41718a6; }
+@media (hover: hover) {
+  .hero .hero__calc:hover {
+    color: #fff;
+    background-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .hero .hero__calc:hover .hero__calc-ico { transform: scale(1.06); }
+}
 .hero .hero__calc:focus-visible, .hero__notch a:focus-visible,
 .hero__social .telegram-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .hero__notch .hero__steps { padding-right: .875rem; }
@@ -37,7 +45,7 @@
   .hero .hero__calc-ico svg { width: .875rem; height: .875rem; }
 }
 @media (min-width: 901px) and (max-width: 1040px) {
-  .hero .hero__actions .btn, .hero__calc .mono { font-size: .6875rem; }
+  .hero .hero__actions .btn { font-size: .6875rem; }
   .hero .trust { gap: .625rem; }
   .hero .trust__label { flex: 0 1 auto; }
 }
@@ -113,10 +121,32 @@
   .telegram-panel { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .telegram-panel, .hero .hero__calc { transition: none; }
+  .hero-santa__trigger { display: none; }
+  .telegram-panel, .hero .hero__calc, .hero .hero__calc-ico { transition: none; }
+  .hero .hero__calc:hover .hero__calc-ico { transform: none; }
 }
 
 .hero-santa .hero-santa__fig { transition: none; transform: none; }
+/* Перехватываем нажатие только в пределах силуэта, сохраняя управление сферой. */
+.hero-santa__trigger {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  clip-path: polygon(23% 19%, 32% 8%, 44% 2%, 71% 8%, 74% 33%, 86% 36%,
+                     88% 49%, 100% 56%, 100% 87%, 5% 87%, 12% 63%, 21% 49%);
+}
+.hero-santa__trigger:disabled { pointer-events: none; }
+.hero-santa__trigger:focus-visible::after {
+  content: '';
+  position: absolute;
+  left: 68.75%;
+  top: 28%;
+  transform: translate(-50%, -50%);
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--frame);
+}
 .hero-santa__tiles {
   position: absolute;
   inset: 0;
