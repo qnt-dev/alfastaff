@@ -1,0 +1,26 @@
+/* Область действия ограничена заголовком и картой раздела «Где работать». */
+#where > .journey__head,
+#where > .geo {
+  --f-display: 'Wix Madefor Display', sans-serif;
+  --f-text: 'Wix Madefor Text', sans-serif;
+  --f-mono: 'Wix Madefor Text', sans-serif;
+  font-family: var(--f-text);
+}
+
+#where-title .dim { color: #828286; }
+
+#where .geo__nav button {
+  min-height: 40px;
+  padding-inline: 16px;
+  font-size: 14px;
+  text-transform: none;
+}
+
+#where .geo__legend {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+#where .geo__canvas {
+  background: radial-gradient(ellipse at 42% 48%, #281b20, transparent 68%);
+}

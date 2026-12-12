@@ -583,6 +583,7 @@
     // Нажатие на регион (или кнопку над картой) приближает его: видны объекты, у Москвы — кольца 50/100/150 км.
     // Данные — AS.OBJECTS (geo, region), AS.OFFICES (geo, kind), AS.REGIONS (hub, label).
     opts = opts || {};
+    var mapFont = getComputedStyle(canvas).getPropertyValue('--f-mono').trim() || F_MONO;
     var ctx = canvas.getContext('2d'), w = 1, h = 1, vis = true, t0 = performance.now(), D2R = Math.PI / 180;
     var OBJ = (AS.OBJECTS || []).filter(function (o) { return o.geo; });
     var OFF = (AS.OFFICES || []).filter(function (o) { return o.geo; });
@@ -623,6 +624,53 @@
       var sc = Math.exp(view.ls), k = Math.cos(view.lat * D2R);
       return [w / 2 + (lon - view.lon) * k * sc, top + (h - top - bot) / 2 - (lat - view.lat) * sc];
     }
+    // Use the same projection as the object pins. Keep the geometry in geographic
+    // coordinates so the outlines can be reused during animated zooms.
+    var areaNames = {'RU-MOS':'Москва и МО','RU-MOW':'Москва и МО','RU-NIZ':'Нижегородская обл.','RU-VLA':'Владимир','RU-TA':'Татарстан'};
+    var outlines = Object.entries(AS.boundaries || {}).map(function (entry) {
+      var path = new Path2D();
+      entry[1].forEach(function (ring) {
+        ring.forEach(function (p,i) {
+          if (i) path.lineTo(p[1],-p[0]); else path.moveTo(p[1],-p[0]);
+        });
+        path.closePath();
+      });
+      return { path: path, name: areaNames[entry[0]] };
+    });
+    function drawRegions(sc, zin, hubs) {
+      ctx.save();
+      var origin = proj(0,0);
+      ctx.translate(origin[0],origin[1]);
+      ctx.scale(Math.cos(view.lat*D2R)*sc,sc);
+      outlines.forEach(function (area) {
+        var active = region === area.name;
+        ctx.lineWidth = (active ? 2 : 1.25) / sc;
+        ctx.strokeStyle = active ? '#f86967' : '#db7977aa';
+        ctx.fillStyle = active ? '#ee282916' : '#a9a9b015';
+        ctx.fill(area.path, 'evenodd');
+        ctx.stroke(area.path);
+      });
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 1-zin;
+      ctx.strokeStyle = '#ff746fcc';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4,5]);
+      var sorted = hubs.slice().sort(function(a,b){return a[0]-b[0];});
+      sorted.forEach(function (p,i) {
+        if (!i) return;
+        var a = sorted[i-1];
+        ctx.beginPath(); ctx.moveTo(a[0],a[1]);
+        ctx.quadraticCurveTo((a[0]+p[0])/2,Math.max(top+26,Math.min(a[1],p[1])-(p[0]-a[0])*.42),p[0],p[1]);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      hubs.forEach(function (p) {
+        ctx.beginPath();ctx.arc(p[0],p[1],w<600?12:21,0,TAU);
+        ctx.fillStyle='#fe282828';ctx.fill();ctx.strokeStyle='#ff6666aa';ctx.stroke();
+      });
+      ctx.restore();
+    }
     function zoom(key, instant) {
       region = key || '';
       var f = fit(region ? regionBox(region) : overviewBox());
@@ -645,9 +693,27 @@
     onVisible(canvas, function (v) { vis = v; });
     canvas.addEventListener('pointermove', function (e) { var r = canvas.getBoundingClientRect(); mouse = [e.clientX - r.left, e.clientY - r.top]; });
     canvas.addEventListener('pointerleave', function () { mouse = null; hover = null; });
-    canvas.addEventListener('click', function () {
-      if (hover && hover.type === 'hub') zoom(hover.key);
-      else if (region && !hover) zoom('');
+    // На сенсорном экране до нажатия может не быть кадра с наведением.
+    function hitTest(x, y, zoomed) {
+      var best = 20 * KS, hit = null;
+      (zoomed ? OBJ : REG).forEach(function (item, i) {
+        if (zoomed && region && item.region !== region) return;
+        var point = zoomed ? item.geo : item.hub;
+        var q = proj(point[0], point[1]);
+        var distance = Math.hypot(q[0] - x, q[1] - y);
+        if (distance < best) {
+          best = distance;
+          hit = zoomed ? { type: 'obj', i: i } : { type: 'hub', key: item.key };
+        }
+      });
+      return hit;
+    }
+    canvas.addEventListener('click', function (event) {
+      var rect = canvas.getBoundingClientRect();
+      var hit = hitTest(event.clientX - rect.left, event.clientY - rect.top, Math.exp(view.ls) >= 2 * overSc);
+      if (hit && hit.type === 'hub') zoom(hit.key);
+      else if (hit) location.href = 'objects.html#obj=' + encodeURIComponent(OBJ[hit.i].id);
+      else if (region) zoom('');
     });
 
     // потоки: из случайных точек страны к регионам (чаще — туда, где больше объектов)
@@ -669,8 +735,8 @@
 
     // подписи-плашки без наложений: пробуем над точкой, под ней, справа, слева
     function pill(text, x, y, strong, accent) {
-      ctx.font = (strong ? '700 ' : '600 ') + (10.5 * KS).toFixed(1) + 'px ' + F_MONO;
-      var lw = ctx.measureText(text).width, px = 7 * KS, ph = 20 * KS, bw = lw + px * 2, g = 12 * KS;
+      ctx.font = (strong ? '700 ' : '600 ') + ((w<600?10.5:13) * KS).toFixed(1) + 'px ' + mapFont;
+      var lw = ctx.measureText(text).width, px = 7 * KS, ph = (w<600?22:29) * KS, bw = lw + px * 2, g = 12 * KS;
       var cand = [[x - bw / 2, y - g - ph], [x - bw / 2, y + g], [x + g, y - ph / 2], [x - g - bw, y - ph / 2], [x - bw / 2, y + g + ph + 6], [x + g, y + g], [x - g - bw, y + g], [x + g, y - g - ph]], pos = null;
       for (var c = 0; c < cand.length && !pos; c++) {
         var bx = clamp(cand[c][0], 6, w - bw - 6), by = clamp(cand[c][1], top, h - bot - ph), ok = true;
@@ -704,6 +770,7 @@
         ctx.fillStyle = 'rgba(255,255,255,' + (0.04 + Math.max(0, 0.11 - near / (w * 1.4))).toFixed(3) + ')';
         ctx.fillRect(x, y, 1.3 * KS, 1.3 * KS);
       }
+      drawRegions(sc, zin, hubsPx);
       // кольца 50/100/150 км — при приближении Москвы
       if (region === 'Москва и МО' && zin > 0.3) {
         var hq = proj(MSK[0], MSK[1]);
@@ -712,7 +779,7 @@
           var rad = km / 111.3 * sc;
           ctx.strokeStyle = 'rgba(255,255,255,' + (0.13 * zin).toFixed(3) + ')';
           ctx.beginPath(); ctx.arc(hq[0], hq[1], rad, 0, TAU); ctx.stroke();
-          if (hq[0] - rad > 40 * KS) { ctx.globalAlpha = zin; ctx.font = '600 ' + (10 * KS).toFixed(1) + 'px ' + F_MONO; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.textAlign = 'right'; ctx.fillText(km + ' КМ', hq[0] - rad - 6 * KS, hq[1] - 6 * KS); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
+          if (hq[0] - rad > 40 * KS) { ctx.globalAlpha = zin; ctx.font = '600 ' + (10 * KS).toFixed(1) + 'px ' + mapFont; ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.textAlign = 'right'; ctx.fillText(km + ' КМ', hq[0] - rad - 6 * KS, hq[1] - 6 * KS); ctx.textAlign = 'left'; ctx.globalAlpha = 1; }
         });
         ctx.setLineDash([]);
       }
@@ -745,12 +812,7 @@
         });
       }
       // наведение
-      hover = null;
-      if (mouse) {
-        var best = 20 * KS;
-        if (zin < 0.5) REG.forEach(function (r) { var q = proj(r.hub[0], r.hub[1]), d = Math.hypot(q[0] - mouse[0], q[1] - mouse[1]); if (d < best) { best = d; hover = { type: 'hub', key: r.key }; } });
-        else OBJ.forEach(function (o, i) { if (region && o.region !== region) return; var q = proj(o.geo[0], o.geo[1]), d = Math.hypot(q[0] - mouse[0], q[1] - mouse[1]); if (d < best) { best = d; hover = { type: 'obj', i: i }; } });
-      }
+      hover = mouse ? hitTest(mouse[0], mouse[1], zin >= 0.5) : null;
       canvas.style.cursor = hover && hover.type === 'hub' ? 'zoom-in' : region && !hover ? 'zoom-out' : hover ? 'pointer' : '';
       // автопоказ: по очереди регионы на общей карте, объекты — в регионе
       var list = region ? OBJ.map(function (o, i) { return i; }).filter(function (i) { return OBJ[i].region === region; }) : REG.map(function (r, i) { return i; });
