@@ -172,6 +172,7 @@ body.orbit-showing .orbit-card,body.orbit-showing .sphere-leader{opacity:0!impor
 @media(max-width:760px){.orbit-dialog--3d .orbit-scene-area{order:-1;}}
 
 /* Кольцо и выноска по очереди (проба 09.12, Софьино): места задают sizeRing() и drawRing() в object-orbit.js */
+.orbit-ring__roof{fill:none;stroke:#ef3035;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 2px #e0202870);}
 .orbit-ring__tail{fill:none;stroke:var(--hud-red);stroke-width:1;}
 .orbit-ring__word{visibility:hidden;font:600 15px/1 'JetBrains Mono',monospace;letter-spacing:.16em;fill:var(--hud-red);}
 .orbit-ring__word .orbit-ring__cipher{fill-opacity:.5;}

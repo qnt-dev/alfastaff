@@ -354,7 +354,7 @@
       var lean = T.MathUtils.degToRad(object.id in VIEW.leans ? VIEW.leans[object.id] : VIEW.lean);
       var study = AS.ObjectOrbitScene(T, useResources(mainResources, function () { dirty = true; }), data, false, roofAssets, lean);
       bigScene = study.scene; buildingsRoot = study.buildings;
-      roofAnchors = study.roofAnchors; primaryFootprint = study.primary || null;
+      roofAnchors = study.roofAnchors; primaryFootprint = study.primary || null; roofHeight = study.roofHeight;
       study.root.rotation.y = VIEW.home - lean - study.labelAngle;
       var surface = new T.MeshBasicMaterial({color:'#ff392f',transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
       mainResources.push(surface);
@@ -510,18 +510,15 @@
       note.settled = progress === 1;
     });
   }
-  /* ---------- Кольцо и выноска по очереди (проба на Софьино 09.12, с 10.12 на всех объектах) ----------
-     Вокруг главного склада на земле — красный контур и пунктир из точек; они поворачиваются вместе с макетом.
-     Контур идёт по форме здания: скруглённый прямоугольник вдоль склада, ~14 px от стен (10.12; круг у длинных
-     складов выходил на весь макет, и точка линии вставала на газон далеко от стены). «Угол» точки на контуре —
-     доля пути по нему (0…2π), как угол у прежнего круга: точка едет по контуру равномерно.
-     Рядом — белое окошко с одним значением. К кольцу его ведёт слово (ЗАРПЛАТА, АВАНС…) и тонкий хвост.
-     Слово и окошко стоят на месте, за точкой на кольце идёт только хвост — так текст не дрожит при покачивании.
+  /* ---------- Контур крыши и выноска условий ----------
+     Проецируем границу главного здания на высоте крыши. «Угол» от 0 до 2π задаёт долю периметра.
+     Рядом — белое окошко с одним значением. К контуру его ведёт слово (ЗАРПЛАТА, АВАНС…) и тонкий хвост.
+     Слово и окошко стоят на месте, за точкой на контуре идёт только хвост — так текст не дрожит при покачивании.
      Значения сменяются сами (3,5–5 с, по длине текста). Наведение на окошко или слово держит значение,
      нажатие показывает следующее, кнопка паузы под макетом останавливает и смену. В окошке — данные,
      которых нет в белой карточке слева: верх ставки, аванс, жильё, дорога, питание, вахта, кто нужен. */
   var RING_GAP = 13;
-  var primaryFootprint = null;
+  var primaryFootprint = null, roofHeight = 0;
   var SVGNS = 'http://www.w3.org/2000/svg';
   function ringFacts(o) {
     var list = [], nb = ' ';
@@ -561,82 +558,49 @@
       return set[((i + from) * 7 + frame * 3) % set.length];
     });
   }
-  // Контур вокруг здания fp (точки [x, z]): прямоугольник по оси здания (сторона, при которой он самый маленький),
-  // раздвинутый на m и скруглённый. at(s, o, lim) — точка на доле пути s ∈ [0, 1) и наружу на o, относительно
-  // центра: [x, z, nx, nz]; если точка вышла бы за край макета (радиус lim от центра макета), она прижимается к краю.
-  function ringContour(fp, m, mapR) {
-    var best = null;
+  // Обводка и точка выноски идут по одному контуру. Доли пути считаем по
+  // длине рёбер в 3D, чтобы при повороте точка не скользила по крыше.
+  function roofContour(fp, y) {
+    var edges = [], length = 0, area = 0;
     fp.forEach(function (p, i) {
-      var q = fp[(i + 1) % fp.length], ex = q[0] - p[0], ez = q[1] - p[1], el = Math.hypot(ex, ez);
-      if (el < 1e-6) return;
-      var u = [ex / el, ez / el], v = [-u[1], u[0]], b = [Infinity, -Infinity, Infinity, -Infinity];
-      fp.forEach(function (r) {
-        var a = r[0] * u[0] + r[1] * u[1], w = r[0] * v[0] + r[1] * v[1];
-        b[0] = Math.min(b[0], a); b[1] = Math.max(b[1], a); b[2] = Math.min(b[2], w); b[3] = Math.max(b[3], w);
-      });
-      var area = (b[1] - b[0]) * (b[3] - b[2]);
-      if (!best || area < best.area - 1e-9) best = { area: area, u: u, v: v, b: b };
+      var q = fp[(i + 1) % fp.length], dx = q[0] - p[0], dz = q[1] - p[1];
+      var d = Math.hypot(dx, dz);
+      if (d < 1e-6) return;
+      edges.push({ start: length, d: d, x: p[0], z: p[1], dx: dx, dz: dz,
+        vertex: new T.Vector3(p[0], y, p[1]), screen: [0, 0] });
+      area += p[0] * q[1] - q[0] * p[1];
+      length += d;
     });
-    var u = best.u, v = best.v, b = best.b, mu = (b[0] + b[1]) / 2, mv = (b[2] + b[3]) / 2;
-    var center = [u[0] * mu + v[0] * mv, u[1] * mu + v[1] * mv];
-    var hw = (b[1] - b[0]) / 2 + m, hh = (b[3] - b[2]) / 2 + m, rc = Math.min(1.6 * m, hw, hh), sa = hw - rc, sc = hh - rc;
-    // отрезки по кругу против часовой: правая сторона от середины, углы и стороны; дуга — [центр x, y, угол начала]
-    var parts = [[sc, 'l', hw, 0, 0, 1], [rc * Math.PI / 2, 'a', sa, sc, 0], [2 * sa, 'l', sa, hh, -1, 0], [rc * Math.PI / 2, 'a', -sa, sc, Math.PI / 2],
-      [2 * sc, 'l', -hw, sc, 0, -1], [rc * Math.PI / 2, 'a', -sa, -sc, Math.PI], [2 * sa, 'l', -sa, -hh, 1, 0], [rc * Math.PI / 2, 'a', sa, -sc, 1.5 * Math.PI],
-      [sc, 'l', hw, -sc, 0, 1]];
-    var total = parts.reduce(function (t, x) { return t + x[0]; }, 0);
-    function at(s, o, lim) {
-      var d = s * total, k = 0;
-      while (k < parts.length - 1 && d > parts[k][0]) d -= parts[k++][0];
-      var g = parts[k], x, y, nx, ny;
-      if (g[1] === 'l') { x = g[2] + g[4] * d; y = g[3] + g[5] * d; nx = g[5]; ny = -g[4]; }
-      else { var t = g[4] + (rc > 0 ? d / rc : 0); nx = Math.cos(t); ny = Math.sin(t); x = g[2] + rc * nx; y = g[3] + rc * ny; }
-      x += nx * o; y += ny * o;
-      var wx = u[0] * x + v[0] * y, wz = u[1] * x + v[1] * y, Nx = u[0] * nx + v[0] * ny, Nz = u[1] * nx + v[1] * ny;
-      var gx = center[0] + wx, gz = center[1] + wz, gl = Math.hypot(gx, gz);
-      if (lim && gl > lim) { wx = gx * lim / gl - center[0]; wz = gz * lim / gl - center[1]; }
-      return [wx, wz, Nx, Nz];
+    if (edges.length < 3 || Math.abs(area) < 1e-8) return null;
+    var sign = Math.sign(area);
+    function at(s, point, normal) {
+      var d = s * length, i = 0;
+      while (i + 1 < edges.length && edges[i + 1].start <= d) i++;
+      var edge = edges[i], u = (d - edge.start) / edge.d;
+      if (normal) {
+        normal[0] = sign * edge.dz / edge.d;
+        normal[1] = -sign * edge.dx / edge.d;
+      }
+      return point.set(edge.x + u * edge.dx, y, edge.z + u * edge.dz);
     }
-    return { center: center, at: at, length: function (o) { return total + 2 * Math.PI * o; } };
+    return { edges: edges, at: at };
   }
   function openRing() {
     var facts = ringFacts(object), fp = primaryFootprint;
-    if (!facts.length || !fp || !fp.length) return false;
-    var px = view.px, shape = ringContour(fp, 14 / px, mapRadius);
-    var disposables = [];
-    function keep(x) { disposables.push(x); return x; }
-    var red = keep(new T.MeshBasicMaterial({ color: '#ff3346', toneMapped: false, transparent: true, depthWrite: false, side: T.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    var segs = 320, lw = 1 / px, pos = [], index = [];
-    for (var i = 0; i <= segs; i++) {   // полоса шириной 2 px вдоль контура; рост — по 6 индексов на отрезок
-      var q = shape.at(i / segs, 0, mapRadius - 4 / px);
-      pos.push(q[0] - q[2] * lw, 0, q[1] - q[3] * lw, q[0] + q[2] * lw, 0, q[1] + q[3] * lw);
-      if (i < segs) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
-    }
-    var ringGeo = keep(new T.BufferGeometry());
-    ringGeo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); ringGeo.setIndex(index);
-    var ringMesh = new T.Mesh(ringGeo, red); ringMesh.frustumCulled = false;
-    // та часть контура, что за зданиями, видна бледно сквозь них: точка линии может встать в любое место контура
-    var ghost = keep(red.clone()); ghost.depthFunc = T.GreaterDepth; ghost.opacity = .32;
-    var ghostMesh = new T.Mesh(ringGeo, ghost); ghostMesh.frustumCulled = false; ghostMesh.renderOrder = 1;
-    ringGeo.setDrawRange(0, 0);
-    var M = Math.round(shape.length(10 / px) * px / 8);   // пунктир на 10 px снаружи, точка через 8 px
-    var dotGeo = keep(new T.CircleGeometry(1.2 / px, 10)); dotGeo.rotateX(-Math.PI / 2);
-    var dots = new T.InstancedMesh(dotGeo, red, M), m4 = new T.Matrix4();
-    for (var k = 0; k < M; k++) { var d = shape.at(k / M, 10 / px, mapRadius - 3 / px); m4.makeTranslation(d[0], 0, d[1]); dots.setMatrixAt(k, m4); }
-    dots.count = 0; dots.frustumCulled = false;
-    var c = shape.center, group = new T.Group(); group.position.set(c[0], .012, c[1]); group.add(ringMesh, ghostMesh, dots);
-    buildingsRoot.add(group);
-    var samples = [], dirs = [];
+    if (!facts.length || !fp || !Number.isFinite(roofHeight)) return false;
+    var shape = roofContour(fp, roofHeight);
+    if (!shape) return false;
+    var samples = [], dirs = [], center = new T.Vector3();
     for (var j = 0; j < 144; j++) {
-      var e = shape.at(j / 144, 0, mapRadius - 4 / px);
-      dirs.push([e[2], e[3]]);
-      samples.push(new T.Vector3(c[0] + e[0], .012, c[1] + e[1]));
+      var dir = [], point = shape.at(j / 144, new T.Vector3(), dir);
+      samples.push(point); dirs.push(dir); center.add(point);
     }
+    center.divideScalar(samples.length);
     var layer = document.createElement('div');
     layer.className = 'orbit-hud orbit-ring';
     layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML = '<svg class="orbit-hud__lines">'
+      + '<path class="orbit-ring__roof" pathLength="1" />'
       + '<g class="orbit-ring__geo"><rect rx="2" /><circle r="2.6" /><text></text></g>'
       + '<path class="orbit-ring__tail" />'
       + '<polygon class="orbit-ring__hit" /><rect class="orbit-ring__plate" rx="2" />'
@@ -654,8 +618,7 @@
       valueCipher: box.querySelector('.orbit-ring__asm').lastChild, note: box.querySelector('.orbit-ring__note'),
       bars: Array.from(box.querySelectorAll('.orbit-ring__bars b')),
       tail: svg.querySelector('.orbit-ring__tail'), dot: svg.querySelector('.orbit-ring__dot'), knob: svg.querySelector('.orbit-ring__knob'), geo: geo,
-      group: group, ringGeo: ringGeo, segs: segs, dots: dots, dotCount: M, disposables: disposables,
-      center: new T.Vector3(c[0], .012, c[1]), samples: samples, dirs: dirs, screen: samples.map(function () { return [0, 0]; }),
+      outline: svg.querySelector('.orbit-ring__roof'), center: center, samples: samples, dirs: dirs, screen: samples.map(function () { return [0, 0]; }),
       facts: facts, cur: -1, active: 0, last: null, started: null, switchAt: 0, settled: true, hover: false,
       front: samples.map(function () { return 0; }), side: 1, cap: 9, ls: 2, planned: false, replan: false,
       barX: [], barDY: 0, boxLeft: 0, boxBottom: 0, dotShown: false, growAt: 0,
@@ -694,12 +657,11 @@
   }
   function ringPoint(angle, out) {
     var h = hud;
-    var s = (angle / (2 * Math.PI)) % 1, q = h.shape.at(s < 0 ? s + 1 : s, 0, mapRadius - 4 / view.px);
-    h.pt.set(h.center.x + q[0], h.center.y, h.center.z + q[1]);
+    var s = (angle / (2 * Math.PI)) % 1;
+    h.shape.at(s < 0 ? s + 1 : s, h.pt);
     return projectRing(h.pt, out);
   }
-  // Новое место линии на кольце для значения index — случайная точка кольца по всему кругу (за зданиями кольцо
-  // видно бледно). Отбрасываем только точки прямо под полоской этого значения (линия стала бы вертикальной и слово
+  // Не берём точки прямо под полоской значения (линия стала бы вертикальной и слово
   // перевернулось бы на ходу), точку на плашке с координатами и слишком короткую для слова линию.
   // Берём точку подальше от нынешней и от прошлой, чтобы линия заметно переезжала и не ходила туда-обратно.
   // Вероятность точки — по длине её участка кольца на экране: иначе места копились бы у левого и правого края овала.
@@ -828,11 +790,17 @@
     var h = hud;
     if (h.started === null) { h.started = now; h.last = now; }
     var t = reduced ? 1e9 : now - h.started;
-    // кольцо прочерчивается за 0,7 с, за ним появляется пунктир из точек
+    // Проекция каждого угла сохраняет форму крыши и толщину штриха при вращении.
     var k = Math.min(1, t / 700), eased = 1 - Math.pow(1 - k, 3);
-    h.ringGeo.setDrawRange(0, 6 * Math.round(h.segs * eased));
-    h.dots.count = Math.round(h.dotCount * T.MathUtils.clamp((t - 250) / 800, 0, 1));
-    if (k < 1 || h.dots.count < h.dotCount) dirty = true;
+    var contour = h.shape.edges.map(function (edge) {
+      var p = projectRing(edge.vertex, edge.screen);
+      return p[0].toFixed(2) + ' ' + p[1].toFixed(2);
+    }).join(' L');
+    h.outline.setAttribute('d', 'M' + contour + ' Z');
+    if (k < 1) {
+      h.outline.setAttribute('stroke-dasharray', eased + ' 1');
+      dirty = true;
+    } else h.outline.removeAttribute('stroke-dasharray');
     // место окошка выбираем, когда камера встала (VIEW.end), и заново — после поворота макета рукой
     if ((!h.planned && view.age >= VIEW.end) || (h.replan && !drag)) { h.planned = true; h.replan = false; sizeRing(); }
     ringScreen();
@@ -893,10 +861,7 @@
   }
   function removeHud() {
     if (!hud) return;
-    if (hud.ring) {
-      if (hud.group.parent) hud.group.parent.remove(hud.group);
-      if (hud.dots.dispose) hud.dots.dispose(); hud.disposables.forEach(function (x) { x.dispose(); });
-    } else hudBoxObserver.disconnect();
+    if (!hud.ring) hudBoxObserver.disconnect();
     hud.layer.remove(); hud = null;
   }
   function aimCamera(angle, elevation) {
